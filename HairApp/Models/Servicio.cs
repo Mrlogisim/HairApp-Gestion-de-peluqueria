@@ -23,6 +23,8 @@ namespace HairApp.Models
         [Range(1, int.MaxValue, ErrorMessage = "La duración debe ser al menos 1 minuto.")]
         public int Duracion { get; set; }
 
+
+
         // CAMBIOS: ANTES NO TENIAN EL ?
         // NOTA: VER SI QUITAR O NO EL SIMBOLO DE ?
 

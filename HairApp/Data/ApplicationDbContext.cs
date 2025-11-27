@@ -19,6 +19,7 @@ namespace HairApp.Data
         public DbSet<Rol> Roles { get; set; }
         public DbSet<Permisos> Permisos { get; set; }
         public DbSet<Rol_Permiso> RolPermisos { get; set; }
+        public DbSet<ServicioInsumo> ServicioInsumo { get; set; }
 
         // Método para configurar el modelo de datos y las relaciones entre
         // las entidades de Entity Framework Core

@@ -49,5 +49,13 @@ namespace HairApp.Services
         {
             return await _context.Insumos.AnyAsync(i => i.IdInsumo == id);
         }
+
+        // En InsumoService.cs - agregar este método
+        public async Task<List<Insumo>> ObtenerActivosAsync()
+        {
+            return await _context.Insumos
+                .Where(i => i.Cantidad > 0) // Solo insumos con stock
+                .ToListAsync();
+        }
     }
 }

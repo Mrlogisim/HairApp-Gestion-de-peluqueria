@@ -1,4 +1,5 @@
-﻿using HairApp.Models;
+﻿using HairApp.Data;
+using HairApp.Models;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,10 +15,15 @@ namespace HairApp.Controllers
     public class ServiciosController : Controller
     {
         private readonly ServicioService _servicioService;
+        private readonly InsumoService _insumoService;
 
-        public ServiciosController(ServicioService servicioService)
+        // NOTA: VER SI QUITAR ESTO O NO
+        private readonly ApplicationDbContext _context;
+
+        public ServiciosController(ServicioService servicioService, InsumoService insumoService)
         {
             _servicioService = servicioService;
+            _insumoService = insumoService;
         }
 
         // GET: Servicios (ACTUALIZADO con paginación)
@@ -71,25 +77,31 @@ namespace HairApp.Controllers
         // POST: Servicios/Crear
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Crear(Servicio servicio)
+        public async Task<IActionResult> Crear(Servicio servicio, List<int> insumosSeleccionados)
         {
             try
             {
-                if (ModelState.IsValid)
+                if (!ModelState.IsValid)
                 {
-                    // Validar nombre único
-                    if (await _servicioService.ExisteNombreAsync(servicio.Nombre))
-                    {
-                        TempData["Error"] = $"Ya existe un servicio con el nombre '{servicio.Nombre}'";
-                        return RedirectToAction(nameof(Index));
-                    }
-
-                    await _servicioService.CrearAsync(servicio);
-                    TempData["Success"] = "Servicio creado exitosamente";
+                    TempData["Error"] = "Verifique los datos ingresados.";
                     return RedirectToAction(nameof(Index));
                 }
 
-                TempData["Error"] = "Por favor, complete todos los campos requeridos correctamente";
+                // Validar nombre único
+                if (await _servicioService.ExisteNombreAsync(servicio.Nombre))
+                {
+                    TempData["Error"] = $"Ya existe un servicio con el nombre '{servicio.Nombre}'";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                // 1. Crear el servicio
+                await _servicioService.CrearAsync(servicio);
+
+                // 2. Asociar insumos
+                if (insumosSeleccionados != null && insumosSeleccionados.Count > 0)
+                    await _servicioService.AgregarInsumosAsync(servicio.Id_servicio, insumosSeleccionados);
+
+                TempData["Success"] = "Servicio creado correctamente";
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex)
@@ -99,49 +111,38 @@ namespace HairApp.Controllers
             }
         }
 
+
         // POST: Servicios/Editar
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Editar(int Id_servicio, Servicio servicio)
+        public async Task<IActionResult> Editar(int Id_servicio, Servicio servicio, List<int> insumosSeleccionados)
         {
+            if (Id_servicio != servicio.Id_servicio)
+            {
+                TempData["Error"] = "El ID del servicio no coincide";
+                return RedirectToAction(nameof(Index));
+            }
+
             try
             {
-                if (Id_servicio != servicio.Id_servicio)
+                if (!ModelState.IsValid)
                 {
-                    TempData["Error"] = "ID de servicio no coincide";
+                    TempData["Error"] = "Datos inválidos. Corrija e intente nuevamente.";
                     return RedirectToAction(nameof(Index));
                 }
 
-                if (ModelState.IsValid)
+                if (await _servicioService.ExisteNombreAsync(servicio.Nombre, servicio.Id_servicio))
                 {
-                    try
-                    {
-                        // Validar nombre único (excluyendo el actual)
-                        if (await _servicioService.ExisteNombreAsync(servicio.Nombre, servicio.Id_servicio))
-                        {
-                            TempData["Error"] = $"Ya existe un servicio con el nombre '{servicio.Nombre}'";
-                            return RedirectToAction(nameof(Index));
-                        }
-
-                        await _servicioService.ActualizarAsync(servicio);
-                        TempData["Success"] = "Servicio actualizado exitosamente";
-                    }
-                    catch (DbUpdateConcurrencyException)
-                    {
-                        if (!await _servicioService.ExisteAsync(servicio.Id_servicio))
-                        {
-                            TempData["Error"] = "El servicio ya no existe";
-                            return RedirectToAction(nameof(Index));
-                        }
-                        else
-                        {
-                            throw;
-                        }
-                    }
+                    TempData["Error"] = "Ya existe otro servicio con este nombre.";
                     return RedirectToAction(nameof(Index));
                 }
 
-                TempData["Error"] = "Por favor, complete todos los campos requeridos correctamente";
+                await _servicioService.ActualizarAsync(servicio);
+
+                // Actualizar insumos asociados
+                await _servicioService.ActualizarInsumosAsync(servicio.Id_servicio, insumosSeleccionados ?? new List<int>());
+
+                TempData["Success"] = "Servicio actualizado correctamente";
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex)
@@ -150,6 +151,7 @@ namespace HairApp.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
+
 
         // POST: Servicios/Eliminar
         [HttpPost]
@@ -189,5 +191,32 @@ namespace HairApp.Controllers
                 return Json(new { error = ex.Message });
             }
         }
+
+
+        // Método para obtener los insumos registrados en el sistema
+        [HttpGet]
+        public async Task<JsonResult> ObtenerInsumosDisponibles()
+        {
+            var insumos = await _insumoService.ObtenerTodosAsync();
+            return Json(insumos.Select(i => new {
+                id = i.IdInsumo,
+                nombre = i.Nombre
+            }));
+        }
+
+
+        [HttpGet]
+        public async Task<JsonResult> ObtenerInsumosDeServicio(int id)
+        {
+            var insumos = await _context.ServicioInsumo
+                .Where(s => s.Id_Servicio == id)
+                .Select(s => s.Id_Insumo)
+                .ToListAsync();
+
+            return Json(insumos);
+        }
+
+
+
     }
 }

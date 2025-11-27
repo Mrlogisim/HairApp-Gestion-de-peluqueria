@@ -1,4 +1,6 @@
-﻿namespace HairApp.Models
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace HairApp.Models
 {
     public class ServicioInsumo
     {
@@ -7,6 +9,7 @@
 
         public int Id_Insumo { get; set; }
         public Insumo Insumo { get; set; }
+
     }
 
 }

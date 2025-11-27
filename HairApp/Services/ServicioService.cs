@@ -13,7 +13,7 @@ namespace HairApp.Services
             _context = context;
         }
 
-        // MÉTODO NUEVO: Paginación eficiente
+        // MÉTODO NUEVO: Para la paginación de servicios/index.html
         public async Task<(List<Servicio> Servicios, int TotalCount, int TotalPages)> ObtenerPaginadosAsync(
             int pagina = 1,
             int cantidadPorPagina = 10,
@@ -97,5 +97,41 @@ namespace HairApp.Services
                     s.Nombre.ToLower() == nombre.ToLower() &&
                     s.Id_servicio != idExcluir);
         }
+
+
+        // NUEVO 25/11/25: Para registrar servicios con insumos asociados
+
+        // ServicioService.cs
+        // AGREGAR RELACIONES (CREAR)
+        public async Task AgregarInsumosAsync(int idServicio, List<int> insumosIds)
+        {
+            foreach (var idInsumo in insumosIds)
+            {
+                _context.ServicioInsumo.Add(new ServicioInsumo
+                {
+                    Id_Servicio = idServicio,
+                    Id_Insumo = idInsumo
+                });
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        // ACTUALIZAR RELACIONES (EDITAR)
+        public async Task ActualizarInsumosAsync(int idServicio, List<int> insumosIds)
+        {
+            // 1. Borrar los existentes
+            var existentes = _context.ServicioInsumo
+                .Where(s => s.Id_Servicio == idServicio);
+
+            _context.ServicioInsumo.RemoveRange(existentes);
+            await _context.SaveChangesAsync();
+
+            // 2. Crear los nuevos
+            await AgregarInsumosAsync(idServicio, insumosIds);
+        }
+
+
+
     }
 }

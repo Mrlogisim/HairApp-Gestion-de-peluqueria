@@ -239,6 +239,9 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_servicio"));
 
+                    b.Property<int>("CantidadInsumosRequerida")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Descripcion")
                         .IsRequired()
                         .HasMaxLength(500)
