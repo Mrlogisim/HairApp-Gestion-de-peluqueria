@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36">
   <diagram name="Página-1" id="fRZb1fY2hMpCu_QgwLme">
-    <mxGraphModel dx="124" dy="409" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#FFFFFF,#121212)" math="0" shadow="0">
+    <mxGraphModel dx="-37" dy="488" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" background="light-dark(#FFFFFF,#121212)" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -339,10 +339,10 @@
           <mxGeometry height="79" width="133" x="4096" y="1316" as="geometry" />
         </mxCell>
         <mxCell id="h3ux_U4eOVP1mQFEW355-22" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
-          <mxGeometry height="378" width="477" x="3930" y="1712" as="geometry" />
+          <mxGeometry height="580" width="782" x="3930" y="1712" as="geometry" />
         </mxCell>
         <mxCell id="h3ux_U4eOVP1mQFEW355-23" parent="1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontStyle=1;fontSize=16;" value="Subsistema de Gestión de Servicios" vertex="1">
-          <mxGeometry height="30" width="239" x="4048" y="1736" as="geometry" />
+          <mxGeometry height="30" width="239" x="4201.5" y="1736" as="geometry" />
         </mxCell>
         <mxCell id="3v3kg8b5rv90XLQ_NkP8-10" edge="1" parent="1" source="h3ux_U4eOVP1mQFEW355-38" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=1;entryDx=0;entryDy=0;endArrow=none;endFill=0;" target="3v3kg8b5rv90XLQ_NkP8-5">
           <mxGeometry relative="1" as="geometry">
@@ -423,8 +423,24 @@
         <mxCell id="toACKJTa8-MnegwBpvw9-21" parent="1" style="ellipse;whiteSpace=wrap;html=1;" value="Recuperar cliente" vertex="1">
           <mxGeometry height="67" width="133" x="1650" y="2070.63" as="geometry" />
         </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-9" edge="1" parent="1" source="toACKJTa8-MnegwBpvw9-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=1;entryDx=0;entryDy=0;dashed=1;" target="uGPRkkqPxMFWbHMPAwhB-1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-10" connectable="0" parent="uGPRkkqPxMFWbHMPAwhB-9" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0.1978" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
         <mxCell id="toACKJTa8-MnegwBpvw9-23" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Consultar servicio" vertex="1">
           <mxGeometry height="79" width="125" x="3999" y="1985" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-8" edge="1" parent="1" source="3v3kg8b5rv90XLQ_NkP8-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;dashed=1;" target="uGPRkkqPxMFWbHMPAwhB-1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-11" connectable="0" parent="uGPRkkqPxMFWbHMPAwhB-8" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0.1315" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
         </mxCell>
         <mxCell id="3v3kg8b5rv90XLQ_NkP8-4" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Modificar servicio" vertex="1">
           <mxGeometry height="79" width="122" x="4084.5" y="1894" as="geometry" />
@@ -432,8 +448,16 @@
         <mxCell id="3v3kg8b5rv90XLQ_NkP8-5" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Realizar&lt;br&gt;alta de servicio" vertex="1">
           <mxGeometry height="79" width="122" x="3987" y="1787.5" as="geometry" />
         </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-7" edge="1" parent="1" source="3v3kg8b5rv90XLQ_NkP8-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=1;" target="uGPRkkqPxMFWbHMPAwhB-1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-12" connectable="0" parent="uGPRkkqPxMFWbHMPAwhB-7" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" vertex="1">
+          <mxGeometry relative="1" x="0.3509" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
         <mxCell id="3v3kg8b5rv90XLQ_NkP8-6" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Realizar&lt;br&gt;baja de servicio" vertex="1">
-          <mxGeometry height="79" width="122" x="4179" y="1813" as="geometry" />
+          <mxGeometry height="79" width="122" x="4154" y="1813" as="geometry" />
         </mxCell>
         <mxCell id="3v3kg8b5rv90XLQ_NkP8-9" edge="1" parent="1" source="3v3kg8b5rv90XLQ_NkP8-8" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;" target="toACKJTa8-MnegwBpvw9-23">
           <mxGeometry relative="1" as="geometry" />
@@ -699,7 +723,7 @@
           <mxGeometry height="77.26" width="98" x="1907" y="1776.63" as="geometry" />
         </mxCell>
         <mxCell id="_JEzJcZ78QnuesX1kUtP-8" parent="1" style="shape=image;html=1;verticalAlign=top;verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;imageAspect=0;aspect=fixed;image=https://icons.diagrams.net/icon-cache1/Icocentre_Free_Icons-2084/f-check_256-972.svg" value="" vertex="1">
-          <mxGeometry height="77.26" width="98" x="4369.5" y="1656" as="geometry" />
+          <mxGeometry height="77.26" width="98" x="4674" y="1662" as="geometry" />
         </mxCell>
         <mxCell id="_JEzJcZ78QnuesX1kUtP-9" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFB570;" value="Ver insumos" vertex="1">
           <mxGeometry height="67" width="116" x="5030" y="1408" as="geometry" />
@@ -1228,6 +1252,30 @@
           <mxGeometry relative="1" x="0.104" y="2" as="geometry">
             <mxPoint x="-19" y="-10" as="offset" />
           </mxGeometry>
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-1" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Buscar Servicio" vertex="1">
+          <mxGeometry height="79" width="122" x="4318.5" y="1958" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-2" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Generar oferta ante cumpleaños" vertex="1">
+          <mxGeometry height="79" width="122" x="4488" y="1848" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-3" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Modificar parámetros de oferta ante cumpleaños" vertex="1">
+          <mxGeometry height="84" width="165" x="4506" y="2045" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-4" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Crear oferta" vertex="1">
+          <mxGeometry height="79" width="122" x="3977" y="2124" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-5" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Eliminar oferta" vertex="1">
+          <mxGeometry height="79" width="122" x="4072" y="2196" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-6" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Modificar oferta" vertex="1">
+          <mxGeometry height="79" width="122" x="4174" y="2126" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-13" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Ver lista de ofertas" vertex="1">
+          <mxGeometry height="79" width="122" x="4250" y="2196" as="geometry" />
+        </mxCell>
+        <mxCell id="uGPRkkqPxMFWbHMPAwhB-14" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E1D5E7;" value="Buscar oferta" vertex="1">
+          <mxGeometry height="79" width="122" x="4318.5" y="2045" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
