@@ -1,0 +1,170 @@
+@model List<HairApp.Models.ViewModels.MovimientoResumenVm>
+
+@{
+    ViewData["Title"] = "Movimientos - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tipos = ViewBag.TiposInsumo as List<HairApp.Models.TipoInsumo> ?? new();
+    var insumosActivos = ViewBag.InsumosActivos as List<HairApp.Models.ViewModels.InsumoResumenVm> ?? new();
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0">Historial de Movimientos de Inventario</h5>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalRegistrarMovimiento">
+            <i class="bi bi-plus-circle me-1"></i>Registrar Movimiento
+        </button>
+    </div>
+
+    <form method="get" asp-action="Movimientos" class="card card-body shadow-sm mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Buscar (ID, producto, motivo, usuario)</label>
+                <input type="text" name="search" class="form-control" value="@ViewBag.Search" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Tipo de Insumo</label>
+                <select name="idTipoInsumo" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var t in tipos)
+                    {
+                        <option value="@t.IdTipoInsumo" selected="@(ViewBag.IdTipoInsumo != null && (int)ViewBag.IdTipoInsumo == t.IdTipoInsumo)">@t.Nombre</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Tipo Movimiento</label>
+                <select name="tipoMovimiento" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var tm in HairApp.Models.TiposMovimientoInventario.Todos)
+                    {
+                        <option value="@tm" selected="@(ViewBag.TipoMovimiento?.ToString() == tm)">@tm</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Desde</label>
+                <input type="date" name="fechaDesde" class="form-control" value="@ViewBag.FechaDesde" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Hasta</label>
+                <input type="date" name="fechaHasta" class="form-control" value="@ViewBag.FechaHasta" />
+            </div>
+            <div class="col-md-1 d-flex gap-1">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="bi bi-search"></i></button>
+                <a asp-action="Movimientos" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Envase / Producto</th>
+                            <th>Tipo</th>
+                            <th class="text-end">Cantidad</th>
+                            <th>Responsable</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var m in Model)
+                            {
+                                var badge = m.TipoMovimiento switch
+                                {
+                                    "Ingreso" => "bg-success",
+                                    "Consumo" => "bg-primary",
+                                    "AjustePositivo" => "bg-info text-dark",
+                                    "AjusteNegativo" => "bg-warning text-dark",
+                                    _ => "bg-danger"
+                                };
+                                <tr>
+                                    <td>@m.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>
+                                        <a asp-action="DetalleInsumo" asp-route-id="@m.IdInsumo" class="fw-semibold text-decoration-none">
+                                            Envase #@m.IdInsumo
+                                        </a>
+                                        — @m.TipoInsumoNombre
+                                        <div class="small text-muted">@(m.Marca ?? "Sin marca") @(string.IsNullOrWhiteSpace(m.NroLote) ? "" : $"· Lote {m.NroLote}")</div>
+                                    </td>
+                                    <td><span class="badge @badge">@m.TipoMovimiento</span></td>
+                                    <td class="text-end fw-semibold">@m.Cantidad.ToString("0.###") @m.UnidadMedida</td>
+                                    <td>@m.UsuarioNombre</td>
+                                    <td>@(m.Motivo ?? "-")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">No hay movimientos registrados.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Registrar Movimiento -->
+<div class="modal fade" id="modalRegistrarMovimiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Registrar Movimiento de Inventario</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="RegistrarMovimiento" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label">Envase Físico *</label>
+                        <select id="mov-insumo-id" name="IdInsumo" class="form-select" required>
+                            <option value="">-- Seleccione envase --</option>
+                            @foreach (var ins in insumosActivos)
+                            {
+                                <option value="@ins.IdInsumo">
+                                    #@ins.IdInsumo · @ins.TipoInsumoNombre (@ins.Estado — Disp: @ins.CantidadRestante.ToString("0.###") @ins.UnidadMedida)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Movimiento *</label>
+                        <select id="mov-tipo" name="TipoMovimiento" class="form-select" required>
+                            <option value="Consumo">Consumo</option>
+                            <option value="AjusteNegativo">Ajuste Negativo</option>
+                            <option value="AjustePositivo">Ajuste Positivo</option>
+                            <option value="Baja">Baja definitiva del envase</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad *</label>
+                        <input type="number" step="0.001" min="0" id="mov-cantidad" name="Cantidad" class="form-control" value="0" />
+                        <small class="text-muted">Para baja definitiva se descuenta automáticamente todo el saldo restante.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Motivo</label>
+                        <textarea id="mov-motivo" name="Motivo" class="form-control" rows="2" placeholder="Obligatorio para ajustes y bajas"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Confirmar Movimiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/inventario.js" asp-append-version="true"></script>
+}

@@ -1,28 +1,30 @@
-﻿// wwwroot/js/servicios.js
+﻿// wwwroot/js/servicios.js - VERSIÓN CORREGIDA
 class ServiciosManager {
     constructor() {
-        this.initEventListeners();
-        this.setupModalHandlers();
+        console.log('✅ ServiciosManager inicializado');
+        this.init();
     }
 
-    initEventListeners() {
-        document.addEventListener('DOMContentLoaded', () => {
-            this.setupModalDetalles();
-            this.setupModalEditar();
-            this.setupModalEliminar();
-            this.setupAutoCloseAlerts();
-            this.setupModalCrearInsumos();
-            this.setupModalEditarInsumos();
-        });
+    init() {
+        // Configurar todos los event listeners
+        this.setupModalDetalles();
+        this.setupModalEditar();
+        this.setupModalEliminar();
+        this.setupModalCrearInsumos();
+        this.setupModalEditarInsumos();
+        this.setupAutoCloseAlerts();
     }
 
     setupModalDetalles() {
         const modalDetalles = document.getElementById('modalDetalles');
         if (modalDetalles) {
             modalDetalles.addEventListener('show.bs.modal', (event) => {
+                console.log('📝 Modal Detalles abierto');
                 const button = event.relatedTarget;
                 this.cargarModalDetalles(button);
             });
+        } else {
+            console.error('❌ modalDetalles no encontrado en el DOM');
         }
     }
 
@@ -30,9 +32,12 @@ class ServiciosManager {
         const modalEditar = document.getElementById('modalEditar');
         if (modalEditar) {
             modalEditar.addEventListener('show.bs.modal', (event) => {
+                console.log('✏️ Modal Editar abierto');
                 const button = event.relatedTarget;
                 this.cargarModalEditar(button);
             });
+        } else {
+            console.error('❌ modalEditar no encontrado en el DOM');
         }
     }
 
@@ -40,119 +45,223 @@ class ServiciosManager {
         const modalEliminar = document.getElementById('modalEliminar');
         if (modalEliminar) {
             modalEliminar.addEventListener('show.bs.modal', (event) => {
+                console.log('🗑️ Modal Eliminar abierto');
                 const button = event.relatedTarget;
                 this.cargarModalEliminar(button);
             });
+        } else {
+            console.error('❌ modalEliminar no encontrado en el DOM');
         }
     }
 
     setupAutoCloseAlerts() {
         const alerts = document.querySelectorAll('.alert');
+        console.log(`🔔 ${alerts.length} alertas encontradas para auto-cierre`);
         alerts.forEach(alert => {
             setTimeout(() => {
-                const bsAlert = new bootstrap.Alert(alert);
-                bsAlert.close();
+                if (alert.isConnected) {
+                    const bsAlert = new bootstrap.Alert(alert);
+                    bsAlert.close();
+                }
             }, 5000);
         });
     }
 
     setupModalCrearInsumos() {
-        document.getElementById('modalCrear')?.addEventListener('show.bs.modal', () => {
-            this.cargarInsumosModalCrear();
-        });
+        const modalCrear = document.getElementById('modalCrear');
+        if (modalCrear) {
+            modalCrear.addEventListener('show.bs.modal', () => {
+                console.log('🆕 Modal Crear - Cargando insumos...');
+                this.cargarInsumosModalCrear();
+            });
+        }
     }
 
     setupModalEditarInsumos() {
-        document.getElementById('modalEditar')?.addEventListener('show.bs.modal', (event) => {
-            const button = event.relatedTarget;
-            this.cargarModalEditarCompleto(button);
-        });
+        const modalEditar = document.getElementById('modalEditar');
+        if (modalEditar) {
+            // IMPORTANTE: Usar el mismo event listener que setupModalEditar
+            // pero con una lógica diferente para cargar insumos
+            modalEditar.addEventListener('show.bs.modal', (event) => {
+                const button = event.relatedTarget;
+                this.cargarModalEditarCompleto(button);
+            });
+        }
     }
 
     cargarModalDetalles(button) {
-        const id = button.getAttribute('data-id');
-        const nombre = button.getAttribute('data-nombre');
-        const descripcion = button.getAttribute('data-descripcion') || 'Sin descripción disponible';
-        const precio = button.getAttribute('data-precio');
-        const duracion = button.getAttribute('data-duracion');
+        try {
+            console.log('📋 Cargando datos en modal detalles:', button);
 
-        document.getElementById('detalle-id').textContent = '#' + id;
-        document.getElementById('detalle-nombre').textContent = nombre;
-        document.getElementById('detalle-descripcion').textContent = descripcion;
-        document.getElementById('detalle-precio').textContent = '$' + parseFloat(precio).toFixed(2);
-        document.getElementById('detalle-duracion').textContent = duracion + ' minutos';
+            const id = button.getAttribute('data-id');
+            const nombre = button.getAttribute('data-nombre');
+            const descripcion = button.getAttribute('data-descripcion') || 'Sin descripción disponible';
+            const precio = button.getAttribute('data-precio');
+            const duracion = button.getAttribute('data-duracion');
 
-        this.configurarBotonEditarDesdeDetalles(id, nombre, descripcion, precio, duracion);
+            console.log('Datos extraídos:', { id, nombre, precio, duracion });
+
+            // Validar que los elementos existen antes de asignar
+            this.setElementText('detalle-id', '#' + id);
+            this.setElementText('detalle-nombre', nombre);
+            this.setElementText('detalle-descripcion', descripcion);
+            this.setElementText('detalle-precio', '$' + parseFloat(precio).toFixed(2));
+            this.setElementText('detalle-duracion', duracion + ' minutos');
+
+            this.configurarBotonEditarDesdeDetalles(id, nombre, descripcion, precio, duracion);
+
+        } catch (error) {
+            console.error('❌ Error en cargarModalDetalles:', error);
+        }
+    }
+
+    setElementText(elementId, text) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.textContent = text;
+        } else {
+            console.error(`❌ Elemento #${elementId} no encontrado`);
+        }
     }
 
     configurarBotonEditarDesdeDetalles(id, nombre, descripcion, precio, duracion) {
-        document.getElementById('btn-editar-desde-detalles').onclick = () => {
-            const modalDetalles = bootstrap.Modal.getInstance(document.getElementById('modalDetalles'));
-            modalDetalles.hide();
+        const btnEditar = document.getElementById('btn-editar-desde-detalles');
+        if (btnEditar) {
+            btnEditar.onclick = () => {
+                console.log('🔄 Cerrando detalles y abriendo edición...');
 
-            document.getElementById('edit-id').value = id;
-            document.getElementById('edit-nombre').value = nombre;
-            document.getElementById('edit-descripcion').value = descripcion !== 'Sin descripción disponible' ? descripcion : '';
-            document.getElementById('edit-precio').value = precio;
-            document.getElementById('edit-duracion').value = duracion;
+                // Cerrar modal de detalles
+                const modalDetalles = bootstrap.Modal.getInstance(document.getElementById('modalDetalles'));
+                if (modalDetalles) {
+                    modalDetalles.hide();
+                }
 
-            const modalEditar = new bootstrap.Modal(document.getElementById('modalEditar'));
-            modalEditar.show();
-        };
+                // Llenar modal de editar
+                this.setInputValue('edit-id', id);
+                this.setInputValue('edit-nombre', nombre);
+                this.setInputValue('edit-descripcion', descripcion !== 'Sin descripción disponible' ? descripcion : '');
+                this.setInputValue('edit-precio', precio);
+                this.setInputValue('edit-duracion', duracion);
+
+                // Abrir modal de editar
+                const modalEditar = new bootstrap.Modal(document.getElementById('modalEditar'));
+                modalEditar.show();
+
+                // Cargar insumos para este servicio
+                this.cargarInsumosModalEditar(id);
+            };
+        } else {
+            console.error('❌ Botón btn-editar-desde-detalles no encontrado');
+        }
+    }
+
+    setInputValue(elementId, value) {
+        const element = document.getElementById(elementId);
+        if (element) {
+            element.value = value;
+        } else {
+            console.error(`❌ Input #${elementId} no encontrado`);
+        }
     }
 
     cargarModalEditar(button) {
-        document.getElementById('edit-id').value = button.getAttribute('data-id');
-        document.getElementById('edit-nombre').value = button.getAttribute('data-nombre');
-        document.getElementById('edit-descripcion').value = button.getAttribute('data-descripcion') || '';
-        document.getElementById('edit-precio').value = button.getAttribute('data-precio');
-        document.getElementById('edit-duracion').value = button.getAttribute('data-duracion');
+        try {
+            console.log('📝 Cargando datos básicos en modal editar');
+
+            this.setInputValue('edit-id', button.getAttribute('data-id'));
+            this.setInputValue('edit-nombre', button.getAttribute('data-nombre'));
+            this.setInputValue('edit-descripcion', button.getAttribute('data-descripcion') || '');
+            this.setInputValue('edit-precio', button.getAttribute('data-precio'));
+            this.setInputValue('edit-duracion', button.getAttribute('data-duracion'));
+
+        } catch (error) {
+            console.error('❌ Error en cargarModalEditar:', error);
+        }
     }
 
     cargarModalEditarCompleto(button) {
+        console.log('🔄 Cargando modal editar completo');
+
         // Cargar datos básicos primero
         this.cargarModalEditar(button);
 
         // Luego cargar insumos
-        const idServicio = document.getElementById('edit-id').value;
+        const idServicio = button.getAttribute('data-id');
+        console.log('ID Servicio para cargar insumos:', idServicio);
         this.cargarInsumosModalEditar(idServicio);
     }
 
     cargarModalEliminar(button) {
-        document.getElementById('delete-id').value = button.getAttribute('data-id');
-        document.getElementById('delete-nombre').textContent = button.getAttribute('data-nombre');
+        try {
+            console.log('🗑️ Cargando datos en modal eliminar');
+
+            const id = button.getAttribute('data-id');
+            const nombre = button.getAttribute('data-nombre');
+
+            this.setInputValue('delete-id', id);
+            this.setElementText('delete-nombre', nombre);
+
+        } catch (error) {
+            console.error('❌ Error en cargarModalEliminar:', error);
+        }
     }
 
     async cargarInsumosModalCrear() {
         try {
+            console.log('📦 Cargando insumos para modal crear...');
             const response = await fetch('/Servicios/ObtenerInsumosDisponibles');
-            const data = await response.json();
-            const contenedor = document.getElementById('lista-insumos-crear');
 
-            contenedor.innerHTML = this.generarHTMLInsumos(data, []);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            console.log('Insumos recibidos para crear:', data);
+
+            const contenedor = document.getElementById('lista-insumos-crear');
+            if (contenedor) {
+                contenedor.innerHTML = this.generarHTMLInsumos(data, []);
+                console.log('✅ Insumos cargados en modal crear');
+            }
         } catch (error) {
-            console.error('Error cargando insumos:', error);
-            document.getElementById('lista-insumos-crear').innerHTML =
-                '<p class="text-danger">Error cargando insumos</p>';
+            console.error('❌ Error cargando insumos para crear:', error);
+            const contenedor = document.getElementById('lista-insumos-crear');
+            if (contenedor) {
+                contenedor.innerHTML = '<p class="text-danger">Error cargando insumos: ' + error.message + '</p>';
+            }
         }
     }
 
     async cargarInsumosModalEditar(idServicio) {
         try {
+            console.log(`📦 Cargando insumos para editar servicio ID: ${idServicio}`);
+
             const [insumosResponse, asociadosResponse] = await Promise.all([
                 fetch('/Servicios/ObtenerInsumosDisponibles'),
                 fetch(`/Servicios/ObtenerInsumosDeServicio?id=${idServicio}`)
             ]);
 
+            if (!insumosResponse.ok || !asociadosResponse.ok) {
+                throw new Error('Error en una de las respuestas HTTP');
+            }
+
             const insumos = await insumosResponse.json();
             const asociados = await asociadosResponse.json();
-            const contenedor = document.getElementById('lista-insumos-editar');
 
-            contenedor.innerHTML = this.generarHTMLInsumos(insumos, asociados);
+            console.log('Insumos disponibles:', insumos);
+            console.log('Insumos asociados:', asociados);
+
+            const contenedor = document.getElementById('lista-insumos-editar');
+            if (contenedor) {
+                contenedor.innerHTML = this.generarHTMLInsumos(insumos, asociados);
+                console.log('✅ Insumos cargados en modal editar');
+            }
         } catch (error) {
-            console.error('Error cargando insumos para editar:', error);
-            document.getElementById('lista-insumos-editar').innerHTML =
-                '<p class="text-danger">Error cargando insumos</p>';
+            console.error('❌ Error cargando insumos para editar:', error);
+            const contenedor = document.getElementById('lista-insumos-editar');
+            if (contenedor) {
+                contenedor.innerHTML = '<p class="text-danger">Error cargando insumos: ' + error.message + '</p>';
+            }
         }
     }
 
@@ -167,8 +276,8 @@ class ServiciosManager {
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox"
                            name="insumosSeleccionados" value="${insumo.id}" 
-                           id="insumo-${insumo.id}" ${checked}>
-                    <label class="form-check-label" for="insumo-${insumo.id}">
+                           id="edit-insumo-${insumo.id}" ${checked}>
+                    <label class="form-check-label" for="edit-insumo-${insumo.id}">
                         ${insumo.nombre}
                     </label>
                 </div>`;
@@ -176,7 +285,9 @@ class ServiciosManager {
     }
 }
 
-// Inicializar cuando el DOM esté listo
+// Inicialización única y segura
+console.log('🚀 Inicializando ServiciosManager...');
 document.addEventListener('DOMContentLoaded', function () {
-    new ServiciosManager();
+    console.log('✅ DOM completamente cargado - creando ServiciosManager');
+    window.serviciosManager = new ServiciosManager();
 });

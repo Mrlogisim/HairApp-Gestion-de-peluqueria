@@ -1,13 +1,17 @@
 using HairApp.Data;
+using HairApp.Models;
+using HairApp.Security;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+// Código duplicado:
+// builder.Services.AddControllersWithViews();
 
 
 // NUEVO: Implementación de autenticación obligatoria
@@ -34,22 +38,37 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Configurar Identity (usuarios, roles, etc.)
-builder.Services.AddDefaultIdentity<IdentityUser>(options =>
+// Identity unificado: Usuario (IdentityUser<int>) y Rol (IdentityRole<int>) del modelo oficial 2026
+builder.Services.AddDefaultIdentity<Usuario>(options =>
 {
     options.SignIn.RequireConfirmedAccount = false; // No requiere email confirmado 
 })
-.AddRoles<IdentityRole>() // (Opcional) Si vas a usar roles
+.AddRoles<Rol>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
+
+// Autorización por políticas y permisos del sistema (PermisoService / RolPermisos)
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(PermisosSistema.PolicyGestionInventario, policy =>
+        policy.Requirements.Add(new GestionInventarioRequirement()));
+});
+builder.Services.AddScoped<IAuthorizationHandler, GestionInventarioHandler>();
 
 // Agregar soporte para controladores con vistas
 builder.Services.AddControllersWithViews();
 
 // Aca estoy registrando los servicios en un contenedor de dependencias de ASP.NET Core (usando builder.Services)
-// AddScoped define el ciclo de vida de los servicios.
+// AddScoped define el ciclo de vida de los servicios. | AddScoped: Se crea una nueva instancia del servicio por cada solicitud HTTP. Es ideal para servicios que necesitan mantener estado durante la solicitud, pero no deben compartirlo entre solicitudes.
 // Con esto puedo usar los servicios en los controladores(?) 
-builder.Services.AddScoped<InsumoService>();
+builder.Services.AddScoped<RolService>();
+builder.Services.AddScoped<PermisoService>();
+builder.Services.AddScoped<AuditoriaService>();
+builder.Services.AddScoped<TipoInsumoService>();
+builder.Services.AddScoped<InventarioService>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<ServicioService>();
+builder.Services.AddScoped<PeluqueroService>();
+
 
 // Para que primero aparezca el login. Esto es de Identity.Application (?)
 // Antes esto estaba como comentario y el que se encargaba del login

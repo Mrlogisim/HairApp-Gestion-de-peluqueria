@@ -1,8 +1,14 @@
-﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace HairApp.Models
 {
+    /// <summary>
+    /// Nivel 3 del inventario: envase / unidad física individual de un lote (5 columnas oficiales, decisión D-02:
+    /// id_insumo, id_lote, fecha_apertura, cantidad_restante, estado). El tipo se obtiene a través del lote.
+    /// El esquema plano anterior (2025) se conserva sin pérdida en la tabla "Insumo_legacy_2025".
+    /// </summary>
     [Table("Insumo")]
     public class Insumo
     {
@@ -10,61 +16,24 @@ namespace HairApp.Models
         [Column("id_insumo")]
         public int IdInsumo { get; set; }
 
-        [Required(ErrorMessage = "El nombre del insumo es obligatorio")]
-        [StringLength(100, ErrorMessage = "El nombre no puede exceder los 100 caracteres")]
-        [Column("nombre")]
-        public string Nombre { get; set; } = string.Empty;
+        // FK obligatoria al lote (incluso una unidad individual pertenece a un lote de cantidad 1)
+        [Column("id_lote")]
+        public int IdLote { get; set; }
 
-        [StringLength(500, ErrorMessage = "La descripción no puede exceder los 500 caracteres")]
-        [Column("descripcion")]
-        public string? Descripcion { get; set; }
+        [ForeignKey(nameof(IdLote))]
+        public LoteInsumo? Lote { get; set; }
 
-        [Required(ErrorMessage = "La cantidad es obligatoria")]
-        [Range(0, int.MaxValue, ErrorMessage = "La cantidad debe ser mayor o igual a 0")]
-        [Column("cantidad")]
-        public int Cantidad { get; set; }
+        [Column("fecha_apertura")]
+        public DateOnly? FechaApertura { get; set; }
 
-        [Required(ErrorMessage = "La unidad de medida es obligatoria")]
-        [StringLength(50, ErrorMessage = "La unidad de medida no puede exceder los 50 caracteres")]
-        [Column("unidad_medida")]
-        [Display(Name = "Unidad de Medida")]
-        public string UnidadMedida { get; set; } = string.Empty;
+        [Column("cantidad_restante")]
+        [Precision(12, 3)]
+        public decimal CantidadRestante { get; set; }
 
-        [Column("fecha_vencimiento")]
-        [Display(Name = "Fecha de Vencimiento")]
-        [DataType(DataType.Date)]
-        public DateTime? FechaVencimiento { get; set; }
+        [Column("estado")]
+        [MaxLength(30)]
+        public string Estado { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "El stock mínimo es obligatorio")]
-        [Range(0, int.MaxValue, ErrorMessage = "El stock mínimo debe ser mayor o igual a 0")]
-        [Column("stock_minimo")]
-        [Display(Name = "Stock Mínimo")]
-        public int StockMinimo { get; set; }
-
-        [Column("fecha_ultima_reposicion")]
-        [Display(Name = "Última Reposición")]
-        [DataType(DataType.Date)]
-        public DateTime? FechaUltimaReposicion { get; set; }
-
-        // Propiedad calculada para verificar si está por vencerse
-        [NotMapped]
-        public bool EstaPorVencer
-        {
-            get
-            {
-                if (!FechaVencimiento.HasValue) return false;
-                return FechaVencimiento.Value <= DateTime.Now.AddDays(30);
-            }
-        }
-
-        // Propiedad calculada para verificar stock bajo
-        [NotMapped]
-        public bool TieneStockBajo
-        {
-            get => Cantidad <= StockMinimo;
-        }
-
-        // Relación muchos a muchos con Servicio
-        public virtual ICollection<ServicioInsumo>? ServicioInsumo { get; set; }
+        public ICollection<MovimientoInventario>? Movimientos { get; set; }
     }
 }

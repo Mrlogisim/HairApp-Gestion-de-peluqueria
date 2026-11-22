@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace HairApp.Models
 {
@@ -7,13 +7,13 @@ namespace HairApp.Models
         [Key]
         public int Id_permiso { get; set; }
 
+        [Required]
         [MaxLength(100)]
-        public string nombre { get; set; }
+        public string nombre { get; set; } = string.Empty;
 
-        [MaxLength(200)]
-        public string Descripcion { get; set; }
+        public string? Descripcion { get; set; }
 
-        // Relación con rol
-        public ICollection<Rol_Permiso> Rol_permisos { get; set; }
+        // Relación con rol (N:M mediante Rol_Permisos)
+        public ICollection<Rol_Permiso>? Rol_permisos { get; set; }
     }
 }

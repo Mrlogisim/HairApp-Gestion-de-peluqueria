@@ -1,34 +1,17 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-
 namespace HairApp.Models
 {
+    /// <summary>
+    /// Entidad asociativa "TurnoDetalles": PK compuesta (id_peluquero, id_turno, id_servicio).
+    /// Se corrigió la FK de Id_Servicio, que apuntaba por error a Cliente: ahora apunta a Servicio.
+    /// </summary>
     public class TurnoDetalles
     {
-
-        [Key, Column(Order = 0)]
         public int Id_Turno { get; set; }
-
-        [Key, Column(Order = 1)]
-        public int Id_Cliente { get; set; }
-
-        [Key, Column(Order = 2)]
+        public int Id_Servicio { get; set; }
         public int Id_Peluquero { get; set; }
 
-
-
-        [ForeignKey("Id_Turno")]
-        public Turno Turno { get; set; }
-
-        [ForeignKey("Id_Cliente")]
-        public Cliente Cliente { get; set; }
-
-        [ForeignKey("Id_Peluquero")]
-        public Peluquero Peluquero { get; set; }
-
-
-
-        // Otras propiedades de TurnoDetalles
-        // public string Detalle { get; set; }
+        public Turno? Turno { get; set; }
+        public Servicio? Servicio { get; set; }
+        public Peluquero? Peluquero { get; set; }
     }
 }

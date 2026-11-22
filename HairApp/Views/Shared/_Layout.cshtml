@@ -55,9 +55,12 @@
                 </a>
             </li>
 
+            @{
+                var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString();
+            }
             <li class="nav-item">
-                <a class="nav-link" asp-controller="Insumos" asp-action="Index">
-                    <i class="bi bi-box-seam"></i>Insumos
+                <a class="nav-link @(controllerActual == "Insumos" ? "active" : "")" asp-controller="Insumos" asp-action="Index">
+                    <i class="bi bi-box-seam"></i>Inventario
                 </a>
             </li>
             
@@ -122,7 +125,7 @@
 
         <!-- Pie de página -->
         <footer>
-            &copy; 2025 - HairApp - <a asp-controller="Home" asp-action="Privacy">Privacidad</a>
+            &copy; 2026 - HairApp - <a asp-controller="Home" asp-action="Privacy">Privacidad</a>
         </footer>
     </div>
 

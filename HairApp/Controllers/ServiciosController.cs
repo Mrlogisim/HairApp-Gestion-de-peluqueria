@@ -1,4 +1,4 @@
-﻿using HairApp.Data;
+using HairApp.Data;
 using HairApp.Models;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -15,15 +15,16 @@ namespace HairApp.Controllers
     public class ServiciosController : Controller
     {
         private readonly ServicioService _servicioService;
-        private readonly InsumoService _insumoService;
+        private readonly TipoInsumoService _tipoInsumoService;
 
         // NOTA: VER SI QUITAR ESTO O NO
         private readonly ApplicationDbContext _context;
 
-        public ServiciosController(ServicioService servicioService, InsumoService insumoService)
+        public ServiciosController(ServicioService servicioService, TipoInsumoService tipoInsumoService, ApplicationDbContext context)
         {
             _servicioService = servicioService;
-            _insumoService = insumoService;
+            _tipoInsumoService = tipoInsumoService;
+            _context = context;
         }
 
         // GET: Servicios (ACTUALIZADO con paginación)
@@ -197,23 +198,113 @@ namespace HairApp.Controllers
         [HttpGet]
         public async Task<JsonResult> ObtenerInsumosDisponibles()
         {
-            var insumos = await _insumoService.ObtenerTodosAsync();
-            return Json(insumos.Select(i => new {
-                id = i.IdInsumo,
-                nombre = i.Nombre
+            // Los insumos de un servicio son tipos de insumo (catálogo)
+            var tipos = await _tipoInsumoService.ObtenerActivosAsync();
+            return Json(tipos.Select(t => new {
+                id = t.IdTipoInsumo,
+                nombre = string.IsNullOrWhiteSpace(t.Marca) ? t.Nombre : $"{t.Nombre} ({t.Marca})"
             }));
         }
 
 
+        //[HttpGet]
+        //public async Task<JsonResult> ObtenerInsumosDeServicio(int id)
+        //{
+        //    var insumos = await _insumoService.ObtenerTodosAsync();
+        //    var servicios = await _servicioService.ObtenerTodosAsync();
+        //    return Json(insumos.Select(i => new {
+        //        .Where(s => s.Id_Servicio == id)
+        //        .Select(s => s.Id_Insumo)
+        //        .ToListAsync();
+        //    }));    
+        //}
+
+
+        // En ServiciosController.cs
+
         [HttpGet]
         public async Task<JsonResult> ObtenerInsumosDeServicio(int id)
         {
-            var insumos = await _context.ServicioInsumo
-                .Where(s => s.Id_Servicio == id)
-                .Select(s => s.Id_Insumo)
-                .ToListAsync();
+            try
+            {
+                Console.WriteLine($"🔍 [CONTROLLER] Buscando insumos para servicio ID: {id}");
 
-            return Json(insumos);
+                // Validación básica del ID
+                if (id <= 0)
+                {
+                    Console.WriteLine("❌ ID de servicio inválido");
+                    return Json(new List<int>());
+                }
+
+                // Verificar que el servicio existe
+                var servicioExiste = await _servicioService.ExisteAsync(id);
+                if (!servicioExiste)
+                {
+                    Console.WriteLine($"❌ Servicio con ID {id} no existe en la base de datos");
+                    return Json(new List<int>());
+                }
+
+                Console.WriteLine($"✅ Servicio {id} existe, procediendo a buscar insumos...");
+
+                // Intentar obtener los insumos usando el nuevo método del servicio
+                List<int> insumosIds;
+                try
+                {
+                    insumosIds = await _servicioService.ObtenerIdsInsumosPorServicioAsync(id);
+                    Console.WriteLine($"✅ Método del servicio ejecutado. Encontrados: {insumosIds?.Count ?? 0} insumos");
+                }
+                catch (Exception serviceEx)
+                {
+                    Console.WriteLine($"❌ ERROR en ServicioService: {serviceEx.Message}");
+                    Console.WriteLine($"Stack Trace: {serviceEx.StackTrace}");
+
+                    // Fallback: intentar con el contexto directamente
+                    try
+                    {
+                        Console.WriteLine("🔄 Intentando fallback con contexto directo...");
+
+                        // Verificar si la tabla existe usando una consulta simple
+                        var tablaExiste = await _context.Database.CanConnectAsync();
+                        Console.WriteLine($"📊 ¿Conexión a BD exitosa?: {tablaExiste}");
+
+                        if (tablaExiste)
+                        {
+                            // Intentar contar registros en ServicioInsumo
+                            var tieneRegistros = await _context.ServicioInsumo.AnyAsync();
+                            Console.WriteLine($"📊 ¿Tabla ServicioInsumo tiene registros?: {tieneRegistros}");
+
+                            insumosIds = await _context.ServicioInsumo
+                                .Where(si => si.Id_Servicio == id)
+                                .Select(si => si.Id_TipoInsumo)
+                                .ToListAsync();
+                        }
+                        else
+                        {
+                            insumosIds = new List<int>();
+                        }
+                    }
+                    catch (Exception fallbackEx)
+                    {
+                        Console.WriteLine($"❌ ERROR en fallback: {fallbackEx.Message}");
+                        insumosIds = new List<int>();
+                    }
+                }
+
+                // Asegurarnos de que no sea null
+                insumosIds ??= new List<int>();
+
+                Console.WriteLine($"🎯 Resultado final: {insumosIds.Count} insumos para servicio {id}");
+
+                return Json(insumosIds);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"💥 ERROR CRÍTICO en ObtenerInsumosDeServicio: {ex.Message}");
+                Console.WriteLine($"💥 Stack Trace: {ex.StackTrace}");
+
+                // En caso de error crítico, retornar lista vacía para no romper el frontend
+                return Json(new List<int>());
+            }
         }
 
 

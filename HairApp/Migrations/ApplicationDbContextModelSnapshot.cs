@@ -22,6 +22,86 @@ namespace HairApp.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HairApp.Models.AgendaPeluquero", b =>
+                {
+                    b.Property<int>("IdAgenda")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_agenda");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdAgenda"));
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("FechaDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_desde");
+
+                    b.Property<DateOnly?>("FechaHasta")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_hasta");
+
+                    b.Property<int>("IdPeluquero")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_peluquero");
+
+                    b.HasKey("IdAgenda");
+
+                    b.HasIndex("IdPeluquero");
+
+                    b.ToTable("AgendaPeluquero");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Auditoria", b =>
+                {
+                    b.Property<int>("IdAuditoria")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_auditoria");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdAuditoria"));
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("EntidadAfectada")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("entidadAfectada");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechaHora");
+
+                    b.Property<int?>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("TipoAccion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tipoAccion");
+
+                    b.HasKey("IdAuditoria");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.ToTable("Auditoria");
+                });
+
             modelBuilder.Entity("HairApp.Models.Cliente", b =>
                 {
                     b.Property<int>("Id")
@@ -31,35 +111,216 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Apellido")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.Property<DateOnly?>("FechaNacimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_nacimiento");
 
-                    b.Property<string>("DNI")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Telefono")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int?>("UsuarioId")
-                        .HasColumnType("integer");
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("UsuarioId");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId");
+                    b.HasIndex("IdUsuario");
 
                     b.ToTable("Clientes");
+                });
+
+            modelBuilder.Entity("HairApp.Models.ClientePromocion", b =>
+                {
+                    b.Property<int>("IdClientePromocion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_cliente_promocion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdClientePromocion"));
+
+                    b.Property<int>("AnioBeneficio")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio_beneficio");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("FechaAsignacion")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_asignacion");
+
+                    b.Property<int>("IdCliente")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_cliente");
+
+                    b.Property<int>("IdPromocion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_promocion");
+
+                    b.Property<int?>("IdTurno")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_turno");
+
+                    b.HasKey("IdClientePromocion");
+
+                    b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdPromocion");
+
+                    b.HasIndex("IdTurno");
+
+                    b.ToTable("ClientePromocion");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Compra", b =>
+                {
+                    b.Property<int>("IdCompra")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_compra");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdCompra"));
+
+                    b.Property<string>("Comprobante")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("comprobante");
+
+                    b.Property<DateOnly>("FechaCompra")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_compra");
+
+                    b.Property<string>("Proveedor")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("proveedor");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("IdCompra");
+
+                    b.ToTable("Compra");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Equipamiento", b =>
+                {
+                    b.Property<int>("IdEquipamiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_equipamiento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdEquipamiento"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("IdTipoEquipamiento")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoEquipamiento");
+
+                    b.Property<string>("Marca")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("marca");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NroSerie")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nro_serie");
+
+                    b.HasKey("IdEquipamiento");
+
+                    b.HasIndex("IdTipoEquipamiento");
+
+                    b.ToTable("Equipamiento");
+                });
+
+            modelBuilder.Entity("HairApp.Models.ExcepcionHorario", b =>
+                {
+                    b.Property<int>("IdExcepcion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_excepcion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdExcepcion"));
+
+                    b.Property<DateTime>("FechaDesde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_desde");
+
+                    b.Property<DateTime>("FechaHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_hasta");
+
+                    b.Property<int>("IdAgenda")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_agenda");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("motivo");
+
+                    b.HasKey("IdExcepcion");
+
+                    b.HasIndex("IdAgenda");
+
+                    b.ToTable("ExcepcionHorario");
+                });
+
+            modelBuilder.Entity("HairApp.Models.HorarioSemanalDetalle", b =>
+                {
+                    b.Property<int>("IdHorarioDetalle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_horario_detalle");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdHorarioDetalle"));
+
+                    b.Property<short>("DiaSemana")
+                        .HasColumnType("smallint")
+                        .HasColumnName("dia_semana");
+
+                    b.Property<TimeOnly>("HoraFin")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("hora_fin");
+
+                    b.Property<TimeOnly>("HoraInicio")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("hora_inicio");
+
+                    b.Property<int>("IdAgenda")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_agenda");
+
+                    b.Property<string>("TipoTurno")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_turno");
+
+                    b.HasKey("IdHorarioDetalle");
+
+                    b.HasIndex("IdAgenda");
+
+                    b.ToTable("HorarioSemanalDetalle");
                 });
 
             modelBuilder.Entity("HairApp.Models.Insumo", b =>
@@ -71,42 +332,123 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdInsumo"));
 
-                    b.Property<int>("Cantidad")
-                        .HasColumnType("integer")
-                        .HasColumnName("cantidad");
+                    b.Property<decimal>("CantidadRestante")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad_restante");
 
-                    b.Property<string>("Descripcion")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("descripcion");
-
-                    b.Property<DateTime?>("FechaUltimaReposicion")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("fecha_ultima_reposicion");
-
-                    b.Property<DateTime?>("FechaVencimiento")
-                        .HasColumnType("timestamp without time zone")
-                        .HasColumnName("fecha_vencimiento");
-
-                    b.Property<string>("Nombre")
+                    b.Property<string>("Estado")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("nombre");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
 
-                    b.Property<int>("StockMinimo")
+                    b.Property<DateOnly?>("FechaApertura")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_apertura");
+
+                    b.Property<int>("IdLote")
                         .HasColumnType("integer")
-                        .HasColumnName("stock_minimo");
-
-                    b.Property<string>("UnidadMedida")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("unidad_medida");
+                        .HasColumnName("id_lote");
 
                     b.HasKey("IdInsumo");
 
+                    b.HasIndex("IdLote");
+
                     b.ToTable("Insumo");
+                });
+
+            modelBuilder.Entity("HairApp.Models.LoteInsumo", b =>
+                {
+                    b.Property<int>("IdLote")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_lote");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdLote"));
+
+                    b.Property<int>("CantidadEnvases")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad_envases");
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("costo_unitario");
+
+                    b.Property<DateOnly>("FechaIngreso")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_ingreso");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_vencimiento");
+
+                    b.Property<int>("IdCompra")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_compra");
+
+                    b.Property<int>("IdTipoInsumo")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoInsumo");
+
+                    b.Property<string>("NroLote")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("nro_lote");
+
+                    b.HasKey("IdLote");
+
+                    b.HasIndex("IdCompra");
+
+                    b.HasIndex("IdTipoInsumo");
+
+                    b.ToTable("LoteInsumo");
+                });
+
+            modelBuilder.Entity("HairApp.Models.MovimientoInventario", b =>
+                {
+                    b.Property<int>("IdMovimiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_movimiento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdMovimiento"));
+
+                    b.Property<decimal>("Cantidad")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha");
+
+                    b.Property<int>("IdInsumo")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_insumo");
+
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<string>("Motivo")
+                        .HasColumnType("text")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("TipoMovimiento")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tipo_movimiento");
+
+                    b.HasKey("IdMovimiento");
+
+                    b.HasIndex("IdInsumo");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.ToTable("MovimientoInventario");
                 });
 
             modelBuilder.Entity("HairApp.Models.Peluquero", b =>
@@ -117,36 +459,30 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<bool>("Activo")
-                        .HasColumnType("boolean");
+                    b.Property<decimal>("Comision")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("comision");
 
-                    b.Property<string>("Apellido")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
 
                     b.Property<string>("Especialidad")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<string>("Nombre")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.Property<DateOnly?>("FechaContratacion")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_contratacion");
 
-                    b.Property<string>("Telefono")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int?>("UsuarioId")
-                        .HasColumnType("integer");
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("integer")
+                        .HasColumnName("UsuarioId");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UsuarioId");
+                    b.HasIndex("IdUsuario");
 
                     b.ToTable("Peluqueros");
                 });
@@ -175,9 +511,7 @@ namespace HairApp.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_permiso"));
 
                     b.Property<string>("Descripcion")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("text");
 
                     b.Property<string>("nombre")
                         .IsRequired()
@@ -189,6 +523,100 @@ namespace HairApp.Migrations
                     b.ToTable("Permisos");
                 });
 
+            modelBuilder.Entity("HairApp.Models.PromoServicio", b =>
+                {
+                    b.Property<int>("IdServicio")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_servicio");
+
+                    b.Property<int>("IdPromocion")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_promocion");
+
+                    b.HasKey("IdServicio", "IdPromocion");
+
+                    b.HasIndex("IdPromocion");
+
+                    b.ToTable("PromoServicio");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Promocion", b =>
+                {
+                    b.Property<int>("Id_Promocion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_promocion");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_Promocion"));
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("FechaFin")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_fin");
+
+                    b.Property<DateOnly>("FechaInicio")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_inicio");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("TipoDescuento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo_descuento");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id_Promocion");
+
+                    b.ToTable("Promocion");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Reseña", b =>
+                {
+                    b.Property<int>("IdReseña")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_reseña");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdReseña"));
+
+                    b.Property<short>("Calificacion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("calificacion");
+
+                    b.Property<string>("Comentario")
+                        .HasColumnType("text")
+                        .HasColumnName("comentario");
+
+                    b.Property<int>("IdTurno")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_turno");
+
+                    b.HasKey("IdReseña");
+
+                    b.HasIndex("IdTurno");
+
+                    b.ToTable("Reseña");
+                });
+
             modelBuilder.Entity("HairApp.Models.Rol", b =>
                 {
                     b.Property<int>("Id")
@@ -198,22 +626,27 @@ namespace HairApp.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
 
                     b.Property<string>("Descripcion")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("NormalizedName")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles");
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Roles_NormalizedName");
+
+                    b.ToTable("Roles", (string)null);
                 });
 
             modelBuilder.Entity("HairApp.Models.Rol_Permiso", b =>
@@ -239,9 +672,6 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_servicio"));
 
-                    b.Property<int>("CantidadInsumosRequerida")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Descripcion")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -250,13 +680,20 @@ namespace HairApp.Migrations
                     b.Property<int>("Duracion")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
                     b.Property<decimal>("Precio")
-                        .HasColumnType("numeric");
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
 
                     b.HasKey("Id_servicio");
 
@@ -265,17 +702,121 @@ namespace HairApp.Migrations
 
             modelBuilder.Entity("HairApp.Models.ServicioInsumo", b =>
                 {
+                    b.Property<int>("Id_TipoInsumo")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoInsumo");
+
                     b.Property<int>("Id_Servicio")
-                        .HasColumnType("integer");
+                        .HasColumnType("integer")
+                        .HasColumnName("id_servicio");
 
-                    b.Property<int>("Id_Insumo")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("Cantidad_Estimada")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("cantidad_estimada");
 
-                    b.HasKey("Id_Servicio", "Id_Insumo");
+                    b.HasKey("Id_TipoInsumo", "Id_Servicio");
 
-                    b.HasIndex("Id_Insumo");
+                    b.HasIndex("Id_Servicio");
 
                     b.ToTable("ServicioInsumo");
+                });
+
+            modelBuilder.Entity("HairApp.Models.ServicioTipoEquipamiento", b =>
+                {
+                    b.Property<int>("IdServicio")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_servicio");
+
+                    b.Property<int>("IdTipoEquipamiento")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoEquipamiento");
+
+                    b.Property<int>("CantidadRequerida")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad_requerida");
+
+                    b.HasKey("IdServicio", "IdTipoEquipamiento");
+
+                    b.HasIndex("IdTipoEquipamiento");
+
+                    b.ToTable("ServicioTipoEquipamiento");
+                });
+
+            modelBuilder.Entity("HairApp.Models.TipoEquipamiento", b =>
+                {
+                    b.Property<int>("IdTipoEquipamiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoEquipamiento");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdTipoEquipamiento"));
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("text")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("EstadoTipoEquipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado_tipoEquipo");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("IdTipoEquipamiento");
+
+                    b.ToTable("TipoEquipamiento");
+                });
+
+            modelBuilder.Entity("HairApp.Models.TipoInsumo", b =>
+                {
+                    b.Property<int>("IdTipoInsumo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoInsumo");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdTipoInsumo"));
+
+                    b.Property<decimal>("ContenidoNeto")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("contenido_neto");
+
+                    b.Property<string>("EstadoTipoInsumo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado_tipoInsumo");
+
+                    b.Property<string>("Marca")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("marca");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("StockMinimo")
+                        .HasColumnType("integer")
+                        .HasColumnName("stock_minimo");
+
+                    b.Property<string>("UnidadMedida")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unidad_medida");
+
+                    b.HasKey("IdTipoInsumo");
+
+                    b.ToTable("TipoInsumo");
                 });
 
             modelBuilder.Entity("HairApp.Models.Turno", b =>
@@ -288,56 +829,49 @@ namespace HairApp.Migrations
 
                     b.Property<string>("Estado")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
-                    b.Property<DateTime>("Fecha")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date");
 
-                    b.Property<TimeSpan>("Hora_Fin")
-                        .HasColumnType("interval");
+                    b.Property<TimeOnly>("Hora_Fin")
+                        .HasColumnType("time without time zone");
 
-                    b.Property<TimeSpan>("Hora_Inicio")
-                        .HasColumnType("interval");
+                    b.Property<TimeOnly>("Hora_Inicio")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("IdCliente")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_cliente");
+
+                    b.Property<string>("Observacion")
+                        .HasColumnType("text")
+                        .HasColumnName("observacion");
 
                     b.HasKey("Id_Turno");
 
+                    b.HasIndex("IdCliente");
+
                     b.ToTable("Turnos");
-                });
-
-            modelBuilder.Entity("HairApp.Models.TurnoClientes", b =>
-                {
-                    b.Property<int>("Id_cliente")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Id_turno")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id_cliente", "Id_turno");
-
-                    b.HasIndex("Id_turno");
-
-                    b.ToTable("TurnoClientes");
                 });
 
             modelBuilder.Entity("HairApp.Models.TurnoDetalles", b =>
                 {
                     b.Property<int>("Id_Turno")
-                        .HasColumnType("integer")
-                        .HasColumnOrder(0);
+                        .HasColumnType("integer");
 
-                    b.Property<int>("Id_Cliente")
-                        .HasColumnType("integer")
-                        .HasColumnOrder(1);
+                    b.Property<int>("Id_Servicio")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Id_Peluquero")
-                        .HasColumnType("integer")
-                        .HasColumnOrder(2);
+                        .HasColumnType("integer");
 
-                    b.HasKey("Id_Turno", "Id_Cliente", "Id_Peluquero");
-
-                    b.HasIndex("Id_Cliente");
+                    b.HasKey("Id_Turno", "Id_Servicio", "Id_Peluquero");
 
                     b.HasIndex("Id_Peluquero");
+
+                    b.HasIndex("Id_Servicio");
 
                     b.ToTable("TurnoDetalles");
                 });
@@ -355,20 +889,34 @@ namespace HairApp.Migrations
 
                     b.Property<string>("Apellido")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
 
+                    b.Property<string>("Dni")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("dni");
+
                     b.Property<string>("Email")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("Estado")
-                        .HasColumnType("boolean");
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("FotoPerfil")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("fotoPerfil");
 
                     b.Property<int>("IdRol")
                         .HasColumnType("integer");
@@ -381,14 +929,16 @@ namespace HairApp.Migrations
 
                     b.Property<string>("Nombre")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("NormalizedEmail")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("NormalizedUserName")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
@@ -403,51 +953,126 @@ namespace HairApp.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Telefono")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<string>("UserName")
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IdRol")
-                        .IsUnique();
-
-                    b.ToTable("Usuarios");
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("NormalizedName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NormalizedName")
+                    b.HasIndex("IdRol");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("IX_Usuarios_NormalizedEmail");
+
+                    b.HasIndex("NormalizedUserName")
                         .IsUnique()
-                        .HasDatabaseName("RoleNameIndex");
+                        .HasDatabaseName("UX_Usuarios_NormalizedUserName");
 
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.ToTable("Usuarios", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+            modelBuilder.Entity("HairApp.Models.VentaDetalle", b =>
+                {
+                    b.Property<int>("IdVentaDetalle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_venta_detalle");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdVentaDetalle"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad");
+
+                    b.Property<int>("IdServicio")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_servicio");
+
+                    b.Property<int>("IdVentaTurno")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_venta_turno");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("precio_unitario");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("subtotal");
+
+                    b.HasKey("IdVentaDetalle");
+
+                    b.HasIndex("IdServicio");
+
+                    b.HasIndex("IdVentaTurno");
+
+                    b.ToTable("VentaDetalle");
+                });
+
+            modelBuilder.Entity("HairApp.Models.VentaTurno", b =>
+                {
+                    b.Property<int>("IdVentaTurno")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_venta_turno");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdVentaTurno"));
+
+                    b.Property<string>("Comprobante")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("comprobante");
+
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("descuento");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_hora");
+
+                    b.Property<int>("IdTurno")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_turno");
+
+                    b.Property<decimal>("Seña")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("seña");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("subtotal");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("IdVentaTurno");
+
+                    b.HasIndex("IdTurno");
+
+                    b.ToTable("VentaTurno");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -461,82 +1086,17 @@ namespace HairApp.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<string>("RoleId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("RoleId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetRoleClaims", (string)null);
+                    b.ToTable("RolClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("text");
-
-                    b.Property<int>("AccessFailedCount")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("NormalizedEmail")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("NormalizedUserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<string>("PasswordHash")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("SecurityStamp")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("UserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
-
-                    b.HasIndex("NormalizedUserName")
-                        .IsUnique()
-                        .HasDatabaseName("UserNameIndex");
-
-                    b.ToTable("AspNetUsers", (string)null);
-                });
-
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -550,18 +1110,17 @@ namespace HairApp.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserClaims", (string)null);
+                    b.ToTable("UsuarioClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
                 {
                     b.Property<string>("LoginProvider")
                         .HasMaxLength(128)
@@ -574,36 +1133,35 @@ namespace HairApp.Migrations
                     b.Property<string>("ProviderDisplayName")
                         .HasColumnType("text");
 
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserLogins", (string)null);
+                    b.ToTable("UsuarioLogins", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
                 {
-                    b.Property<string>("UserId")
-                        .HasColumnType("text");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
-                    b.Property<string>("RoleId")
-                        .HasColumnType("text");
+                    b.Property<int>("RoleId")
+                        .HasColumnType("integer");
 
                     b.HasKey("UserId", "RoleId");
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetUserRoles", (string)null);
+                    b.ToTable("UsuarioRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
                 {
-                    b.Property<string>("UserId")
-                        .HasColumnType("text");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("LoginProvider")
                         .HasMaxLength(128)
@@ -618,21 +1176,158 @@ namespace HairApp.Migrations
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
-                    b.ToTable("AspNetUserTokens", (string)null);
+                    b.ToTable("UsuarioTokens", (string)null);
+                });
+
+            modelBuilder.Entity("HairApp.Models.AgendaPeluquero", b =>
+                {
+                    b.HasOne("HairApp.Models.Peluquero", "Peluquero")
+                        .WithMany("Agendas")
+                        .HasForeignKey("IdPeluquero")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Peluquero");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Auditoria", b =>
+                {
+                    b.HasOne("HairApp.Models.Usuario", "Usuario")
+                        .WithMany("Auditorias")
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("HairApp.Models.Cliente", b =>
                 {
-                    b.HasOne("HairApp.Models.Usuario", null)
+                    b.HasOne("HairApp.Models.Usuario", "Usuario")
                         .WithMany("Clientes")
-                        .HasForeignKey("UsuarioId");
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("HairApp.Models.ClientePromocion", b =>
+                {
+                    b.HasOne("HairApp.Models.Cliente", "Cliente")
+                        .WithMany("ClientePromociones")
+                        .HasForeignKey("IdCliente")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Promocion", "Promocion")
+                        .WithMany("ClientePromociones")
+                        .HasForeignKey("IdPromocion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Turno", "Turno")
+                        .WithMany("ClientePromociones")
+                        .HasForeignKey("IdTurno")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Promocion");
+
+                    b.Navigation("Turno");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Equipamiento", b =>
+                {
+                    b.HasOne("HairApp.Models.TipoEquipamiento", "TipoEquipamiento")
+                        .WithMany("Equipamientos")
+                        .HasForeignKey("IdTipoEquipamiento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TipoEquipamiento");
+                });
+
+            modelBuilder.Entity("HairApp.Models.ExcepcionHorario", b =>
+                {
+                    b.HasOne("HairApp.Models.AgendaPeluquero", "Agenda")
+                        .WithMany("Excepciones")
+                        .HasForeignKey("IdAgenda")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Agenda");
+                });
+
+            modelBuilder.Entity("HairApp.Models.HorarioSemanalDetalle", b =>
+                {
+                    b.HasOne("HairApp.Models.AgendaPeluquero", "Agenda")
+                        .WithMany("HorariosSemanales")
+                        .HasForeignKey("IdAgenda")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Agenda");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Insumo", b =>
+                {
+                    b.HasOne("HairApp.Models.LoteInsumo", "Lote")
+                        .WithMany("Insumos")
+                        .HasForeignKey("IdLote")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lote");
+                });
+
+            modelBuilder.Entity("HairApp.Models.LoteInsumo", b =>
+                {
+                    b.HasOne("HairApp.Models.Compra", "Compra")
+                        .WithMany("Lotes")
+                        .HasForeignKey("IdCompra")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.TipoInsumo", "TipoInsumo")
+                        .WithMany("Lotes")
+                        .HasForeignKey("IdTipoInsumo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("TipoInsumo");
+                });
+
+            modelBuilder.Entity("HairApp.Models.MovimientoInventario", b =>
+                {
+                    b.HasOne("HairApp.Models.Insumo", "Insumo")
+                        .WithMany("Movimientos")
+                        .HasForeignKey("IdInsumo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Usuario", "Usuario")
+                        .WithMany("MovimientosInventario")
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Insumo");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("HairApp.Models.Peluquero", b =>
                 {
-                    b.HasOne("HairApp.Models.Usuario", null)
+                    b.HasOne("HairApp.Models.Usuario", "Usuario")
                         .WithMany("Peluqueros")
-                        .HasForeignKey("UsuarioId");
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("HairApp.Models.PeluqueroServicio", b =>
@@ -652,6 +1347,36 @@ namespace HairApp.Migrations
                     b.Navigation("Peluquero");
 
                     b.Navigation("Servicio");
+                });
+
+            modelBuilder.Entity("HairApp.Models.PromoServicio", b =>
+                {
+                    b.HasOne("HairApp.Models.Promocion", "Promocion")
+                        .WithMany("PromoServicios")
+                        .HasForeignKey("IdPromocion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Servicio", "Servicio")
+                        .WithMany("PromoServicios")
+                        .HasForeignKey("IdServicio")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Promocion");
+
+                    b.Navigation("Servicio");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Reseña", b =>
+                {
+                    b.HasOne("HairApp.Models.Turno", "Turno")
+                        .WithMany("Reseñas")
+                        .HasForeignKey("IdTurno")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Turno");
                 });
 
             modelBuilder.Entity("HairApp.Models.Rol_Permiso", b =>
@@ -675,65 +1400,76 @@ namespace HairApp.Migrations
 
             modelBuilder.Entity("HairApp.Models.ServicioInsumo", b =>
                 {
-                    b.HasOne("HairApp.Models.Insumo", "Insumo")
-                        .WithMany("ServicioInsumo")
-                        .HasForeignKey("Id_Insumo")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("HairApp.Models.Servicio", "Servicio")
                         .WithMany("ServicioInsumo")
                         .HasForeignKey("Id_Servicio")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Insumo");
+                    b.HasOne("HairApp.Models.TipoInsumo", "TipoInsumo")
+                        .WithMany("ServicioInsumo")
+                        .HasForeignKey("Id_TipoInsumo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Servicio");
+
+                    b.Navigation("TipoInsumo");
                 });
 
-            modelBuilder.Entity("HairApp.Models.TurnoClientes", b =>
+            modelBuilder.Entity("HairApp.Models.ServicioTipoEquipamiento", b =>
                 {
-                    b.HasOne("HairApp.Models.Cliente", "Cliente")
-                        .WithMany("TurnoClientes")
-                        .HasForeignKey("Id_cliente")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("HairApp.Models.Servicio", "Servicio")
+                        .WithMany("ServicioTipoEquipamientos")
+                        .HasForeignKey("IdServicio")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("HairApp.Models.Turno", "Turno")
-                        .WithMany("TurnoClientes")
-                        .HasForeignKey("Id_turno")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("HairApp.Models.TipoEquipamiento", "TipoEquipamiento")
+                        .WithMany("ServicioTipoEquipamientos")
+                        .HasForeignKey("IdTipoEquipamiento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Servicio");
+
+                    b.Navigation("TipoEquipamiento");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Turno", b =>
+                {
+                    b.HasOne("HairApp.Models.Cliente", "Cliente")
+                        .WithMany("Turnos")
+                        .HasForeignKey("IdCliente")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Cliente");
-
-                    b.Navigation("Turno");
                 });
 
             modelBuilder.Entity("HairApp.Models.TurnoDetalles", b =>
                 {
-                    b.HasOne("HairApp.Models.Cliente", "Cliente")
-                        .WithMany("TurnoDetalles")
-                        .HasForeignKey("Id_Cliente")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("HairApp.Models.Peluquero", "Peluquero")
                         .WithMany("TurnoDetalles")
                         .HasForeignKey("Id_Peluquero")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Servicio", "Servicio")
+                        .WithMany("TurnoDetalles")
+                        .HasForeignKey("Id_Servicio")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("HairApp.Models.Turno", "Turno")
                         .WithMany("Detalles")
                         .HasForeignKey("Id_Turno")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Cliente");
-
                     b.Navigation("Peluquero");
+
+                    b.Navigation("Servicio");
 
                     b.Navigation("Turno");
                 });
@@ -741,79 +1477,128 @@ namespace HairApp.Migrations
             modelBuilder.Entity("HairApp.Models.Usuario", b =>
                 {
                     b.HasOne("HairApp.Models.Rol", "Rol")
-                        .WithOne("Usuario")
-                        .HasForeignKey("HairApp.Models.Usuario", "IdRol")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .WithMany("Usuarios")
+                        .HasForeignKey("IdRol")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Rol");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
+            modelBuilder.Entity("HairApp.Models.VentaDetalle", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("HairApp.Models.Servicio", "Servicio")
+                        .WithMany("VentaDetalles")
+                        .HasForeignKey("IdServicio")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.VentaTurno", "VentaTurno")
+                        .WithMany("Detalles")
+                        .HasForeignKey("IdVentaTurno")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Servicio");
+
+                    b.Navigation("VentaTurno");
+                });
+
+            modelBuilder.Entity("HairApp.Models.VentaTurno", b =>
+                {
+                    b.HasOne("HairApp.Models.Turno", "Turno")
+                        .WithMany("Ventas")
+                        .HasForeignKey("IdTurno")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Turno");
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
+                {
+                    b.HasOne("HairApp.Models.Rol", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("HairApp.Models.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("HairApp.Models.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
+                    b.HasOne("HairApp.Models.Rol", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("HairApp.Models.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("HairApp.Models.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HairApp.Models.AgendaPeluquero", b =>
+                {
+                    b.Navigation("Excepciones");
+
+                    b.Navigation("HorariosSemanales");
                 });
 
             modelBuilder.Entity("HairApp.Models.Cliente", b =>
                 {
-                    b.Navigation("TurnoClientes");
+                    b.Navigation("ClientePromociones");
 
-                    b.Navigation("TurnoDetalles");
+                    b.Navigation("Turnos");
+                });
+
+            modelBuilder.Entity("HairApp.Models.Compra", b =>
+                {
+                    b.Navigation("Lotes");
                 });
 
             modelBuilder.Entity("HairApp.Models.Insumo", b =>
                 {
-                    b.Navigation("ServicioInsumo");
+                    b.Navigation("Movimientos");
+                });
+
+            modelBuilder.Entity("HairApp.Models.LoteInsumo", b =>
+                {
+                    b.Navigation("Insumos");
                 });
 
             modelBuilder.Entity("HairApp.Models.Peluquero", b =>
                 {
+                    b.Navigation("Agendas");
+
                     b.Navigation("PeluqueroServicios");
 
                     b.Navigation("TurnoDetalles");
@@ -824,33 +1609,74 @@ namespace HairApp.Migrations
                     b.Navigation("Rol_permisos");
                 });
 
+            modelBuilder.Entity("HairApp.Models.Promocion", b =>
+                {
+                    b.Navigation("ClientePromociones");
+
+                    b.Navigation("PromoServicios");
+                });
+
             modelBuilder.Entity("HairApp.Models.Rol", b =>
                 {
                     b.Navigation("Rol_permisos");
 
-                    b.Navigation("Usuario")
-                        .IsRequired();
+                    b.Navigation("Usuarios");
                 });
 
             modelBuilder.Entity("HairApp.Models.Servicio", b =>
                 {
                     b.Navigation("PeluqueroServicios");
 
+                    b.Navigation("PromoServicios");
+
+                    b.Navigation("ServicioInsumo");
+
+                    b.Navigation("ServicioTipoEquipamientos");
+
+                    b.Navigation("TurnoDetalles");
+
+                    b.Navigation("VentaDetalles");
+                });
+
+            modelBuilder.Entity("HairApp.Models.TipoEquipamiento", b =>
+                {
+                    b.Navigation("Equipamientos");
+
+                    b.Navigation("ServicioTipoEquipamientos");
+                });
+
+            modelBuilder.Entity("HairApp.Models.TipoInsumo", b =>
+                {
+                    b.Navigation("Lotes");
+
                     b.Navigation("ServicioInsumo");
                 });
 
             modelBuilder.Entity("HairApp.Models.Turno", b =>
                 {
+                    b.Navigation("ClientePromociones");
+
                     b.Navigation("Detalles");
 
-                    b.Navigation("TurnoClientes");
+                    b.Navigation("Reseñas");
+
+                    b.Navigation("Ventas");
                 });
 
             modelBuilder.Entity("HairApp.Models.Usuario", b =>
                 {
+                    b.Navigation("Auditorias");
+
                     b.Navigation("Clientes");
 
+                    b.Navigation("MovimientosInventario");
+
                     b.Navigation("Peluqueros");
+                });
+
+            modelBuilder.Entity("HairApp.Models.VentaTurno", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,0 +1,60 @@
+@{
+    var accionActual = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold text-primary mb-0">
+            <i class="bi bi-box-seam me-2"></i>Gestión de Inventario
+        </h2>
+        <small class="text-muted">Control jerárquico: Catálogo de productos (TipoInsumo) → Lotes y Compras → Envases físicos → Movimientos</small>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Existencias" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Existencias">
+            <i class="bi bi-clipboard-data me-1"></i>Existencias
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Index" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Index">
+            <i class="bi bi-tags me-1"></i>Tipos de Insumo
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Compras" || accionActual == "DetalleCompra" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Compras">
+            <i class="bi bi-receipt me-1"></i>Compras
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Lotes" || accionActual == "DetalleLote" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Lotes">
+            <i class="bi bi-boxes me-1"></i>Lotes
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Unidades" || accionActual == "DetalleInsumo" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Unidades">
+            <i class="bi bi-droplet-half me-1"></i>Insumos Físicos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(accionActual == "Movimientos" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Movimientos">
+            <i class="bi bi-arrow-left-right me-1"></i>Movimientos
+        </a>
+    </li>
+</ul>

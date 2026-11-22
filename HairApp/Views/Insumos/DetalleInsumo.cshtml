@@ -1,0 +1,89 @@
+@model HairApp.Models.Insumo
+
+@{
+    ViewData["Title"] = $"Envase #{Model.IdInsumo} - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tipo = Model.Lote?.TipoInsumo;
+    var unidad = tipo?.UnidadMedida ?? "";
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Detalle de Envase Físico #@Model.IdInsumo</h5>
+        <div class="d-flex gap-2">
+            <a asp-action="DetalleLote" asp-route-id="@Model.IdLote" class="btn btn-outline-primary btn-sm">Ver Lote #@Model.IdLote</a>
+            <a asp-action="Unidades" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Volver</a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <small class="text-muted d-block">Producto</small>
+                    <strong>@tipo?.Nombre</strong>
+                    <div class="small text-muted">@(tipo?.Marca ?? "Sin marca") · Cont. neto: @tipo?.ContenidoNeto.ToString("0.###") @unidad</div>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Estado</small>
+                    <span class="badge bg-primary fs-6">@Model.Estado</span>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Cantidad Restante</small>
+                    <strong class="fs-5 text-success">@Model.CantidadRestante.ToString("0.###") @unidad</strong>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Fecha Apertura</small>
+                    <strong>@(Model.FechaApertura?.ToString("dd/MM/yyyy") ?? "Sin abrir")</strong>
+                </div>
+                <div class="col-md-3">
+                    <small class="text-muted d-block">Lote / Vencimiento / Compra</small>
+                    <strong>@(Model.Lote?.NroLote ?? $"Lote #{Model.IdLote}")</strong>
+                    <div class="small text-muted">Vence: @(Model.Lote?.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "N/D") · Compra #@Model.Lote?.IdCompra</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light fw-semibold">Historial de Movimientos del Envase</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Fecha (UTC)</th>
+                            <th>Tipo</th>
+                            <th class="text-end">Cantidad</th>
+                            <th>Responsable</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Movimientos != null && Model.Movimientos.Any())
+                        {
+                            foreach (var m in Model.Movimientos.OrderByDescending(x => x.Fecha).ThenByDescending(x => x.IdMovimiento))
+                            {
+                                <tr>
+                                    <td>@m.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td><span class="badge bg-secondary">@m.TipoMovimiento</span></td>
+                                    <td class="text-end fw-semibold">@m.Cantidad.ToString("0.###") @unidad</td>
+                                    <td>@(m.Usuario != null ? $"{m.Usuario.Nombre} {m.Usuario.Apellido}" : $"Usuario #{m.IdUsuario}")</td>
+                                    <td>@(m.Motivo ?? "-")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">No hay movimientos registrados para este envase.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

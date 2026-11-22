@@ -1,0 +1,97 @@
+@model HairApp.Models.LoteInsumo
+
+@{
+    ViewData["Title"] = $"Lote #{Model.IdLote} - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var unidad = Model.TipoInsumo?.UnidadMedida ?? "";
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Detalle de Lote @(string.IsNullOrWhiteSpace(Model.NroLote) ? $"#{Model.IdLote}" : Model.NroLote)</h5>
+        <div class="d-flex gap-2">
+            <a asp-action="DetalleCompra" asp-route-id="@Model.IdCompra" class="btn btn-outline-primary btn-sm">Ver Compra #@Model.IdCompra</a>
+            <a asp-action="Lotes" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Volver a Lotes</a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <small class="text-muted d-block">Producto</small>
+                    <strong>@Model.TipoInsumo?.Nombre</strong>
+                    <div class="small text-muted">@(Model.TipoInsumo?.Marca ?? "Sin marca") · @Model.TipoInsumo?.ContenidoNeto.ToString("0.###") @unidad</div>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Ingreso</small>
+                    <strong>@Model.FechaIngreso.ToString("dd/MM/yyyy")</strong>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Vencimiento</small>
+                    <strong>@(Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento")</strong>
+                </div>
+                <div class="col-md-2">
+                    <small class="text-muted d-block">Envases adquiridos</small>
+                    <strong>@Model.CantidadEnvases</strong>
+                </div>
+                <div class="col-md-3">
+                    <small class="text-muted d-block">Costo unitario / Compra</small>
+                    <strong>$@Model.CostoUnitario.ToString("N2")</strong>
+                    <div class="small text-muted">@(Model.Compra?.Proveedor ?? "Proveedor N/D") · @(Model.Compra?.Comprobante ?? $"Compra #{Model.IdCompra}")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light fw-semibold">
+            Envases físicos generados (@(Model.Insumos?.Count ?? 0))
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID Envase</th>
+                            <th>Estado</th>
+                            <th>Fecha Apertura</th>
+                            <th class="text-end">Cantidad Restante</th>
+                            <th class="text-center">Movimientos</th>
+                            <th class="text-center">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Insumos != null && Model.Insumos.Any())
+                        {
+                            foreach (var ins in Model.Insumos.OrderBy(i => i.IdInsumo))
+                            {
+                                var badge = ins.Estado switch
+                                {
+                                    "Cerrado" => "bg-primary",
+                                    "Abierto" => "bg-info text-dark",
+                                    "Agotado" => "bg-warning text-dark",
+                                    _ => "bg-secondary"
+                                };
+                                <tr>
+                                    <td class="fw-semibold">#@ins.IdInsumo</td>
+                                    <td><span class="badge @badge">@ins.Estado</span></td>
+                                    <td>@(ins.FechaApertura?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                    <td class="text-end">@ins.CantidadRestante.ToString("0.###") @unidad</td>
+                                    <td class="text-center">@(ins.Movimientos?.Count ?? 0)</td>
+                                    <td class="text-center">
+                                        <a asp-action="DetalleInsumo" asp-route-id="@ins.IdInsumo" class="btn btn-sm btn-outline-primary">
+                                            Ver envase
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

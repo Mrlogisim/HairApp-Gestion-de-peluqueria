@@ -1,0 +1,443 @@
+@model List<HairApp.Models.ViewModels.InsumoResumenVm>
+
+@{
+    ViewData["Title"] = "Insumos Físicos - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tipos = ViewBag.TiposInsumo as List<HairApp.Models.TipoInsumo> ?? new();
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0">Insumos Físicos (Envases Individuales)</h5>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalAltaIndividual">
+            <i class="bi bi-plus-circle me-1"></i>Dar de Alta Insumo Individual
+        </button>
+    </div>
+
+    <!-- Filtros (CU Buscar insumo) -->
+    <form method="get" asp-action="Unidades" class="card card-body shadow-sm mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Buscar (ID, producto, marca, lote)</label>
+                <input type="text" name="search" class="form-control" value="@ViewBag.Search" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Tipo de Insumo</label>
+                <select name="idTipoInsumo" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var t in tipos)
+                    {
+                        <option value="@t.IdTipoInsumo" selected="@(ViewBag.IdTipoInsumo != null && (int)ViewBag.IdTipoInsumo == t.IdTipoInsumo)">
+                            @t.Nombre @(!string.IsNullOrWhiteSpace(t.Marca) ? $"({t.Marca})" : "")
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Estado</label>
+                <select name="estado" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var est in HairApp.Models.EstadosInsumo.Todos)
+                    {
+                        <option value="@est" selected="@(ViewBag.Estado?.ToString() == est)">@est</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="soloPorVencer" value="true" id="chkPorVencer"
+                           checked="@(ViewBag.SoloPorVencer == true)" />
+                    <label class="form-check-label small" for="chkPorVencer">Por vencer (≤ 30d)</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="soloSinStock" value="true" id="chkSinStock"
+                           checked="@(ViewBag.SoloSinStock == true)" />
+                    <label class="form-check-label small" for="chkSinStock">Agotados</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="bi bi-search"></i> Filtrar</button>
+                <a asp-action="Unidades" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>Envase</th>
+                            <th>Producto / Marca</th>
+                            <th>Lote</th>
+                            <th>Apertura</th>
+                            <th>Vencimiento</th>
+                            <th class="text-end">Cantidad Restante</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center" style="width: 240px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var i in Model)
+                            {
+                                var badge = i.Estado switch
+                                {
+                                    "Cerrado" => "bg-primary",
+                                    "Abierto" => "bg-info text-dark",
+                                    "Agotado" => "bg-warning text-dark",
+                                    _ => "bg-secondary"
+                                };
+                                var editable = i.Estado != HairApp.Models.EstadosInsumo.Inactivo;
+                                <tr>
+                                    <td class="fw-semibold">#@i.IdInsumo</td>
+                                    <td>
+                                        <div class="fw-semibold">@i.TipoInsumoNombre</div>
+                                        <small class="text-muted">@(i.Marca ?? "Sin marca") · Cont. neto @i.ContenidoNeto.ToString("0.###") @i.UnidadMedida</small>
+                                    </td>
+                                    <td>
+                                        <a asp-action="DetalleLote" asp-route-id="@i.IdLote" class="text-decoration-none">
+                                            @(string.IsNullOrWhiteSpace(i.NroLote) ? $"Lote #{i.IdLote}" : i.NroLote)
+                                        </a>
+                                    </td>
+                                    <td>@(i.FechaApertura?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                    <td>
+                                        @if (i.FechaVencimiento.HasValue)
+                                        {
+                                            <span>@i.FechaVencimiento.Value.ToString("dd/MM/yyyy")</span>
+                                            if (i.Vencido) { <span class="badge bg-danger ms-1">Vencido</span> }
+                                            else if (i.ProximoAVencer) { <span class="badge bg-warning text-dark ms-1">Pronto</span> }
+                                        }
+                                        else { <span class="text-muted small">-</span> }
+                                    </td>
+                                    <td class="text-end fw-semibold">@i.CantidadRestante.ToString("0.###") @i.UnidadMedida</td>
+                                    <td class="text-center"><span class="badge @badge">@i.Estado</span></td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="DetalleInsumo" asp-route-id="@i.IdInsumo" class="btn btn-outline-info" title="Ver detalles e historial">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            @if (i.Estado == HairApp.Models.EstadosInsumo.Cerrado)
+                                            {
+                                                <form asp-action="AbrirInsumo" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="idInsumo" value="@i.IdInsumo" />
+                                                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Abrir envase">
+                                                        <i class="bi bi-box-arrow-up"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                            @if (editable && i.Estado != HairApp.Models.EstadosInsumo.Agotado)
+                                            {
+                                                <button type="button" class="btn btn-outline-success"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalMovimientoRapido"
+                                                        data-id="@i.IdInsumo"
+                                                        data-label="#@i.IdInsumo - @i.TipoInsumoNombre (Disp: @i.CantidadRestante.ToString("0.###") @i.UnidadMedida)"
+                                                        title="Registrar consumo o ajuste">
+                                                    <i class="bi bi-arrow-left-right"></i>
+                                                </button>
+                                            }
+                                            <button type="button" class="btn btn-outline-warning"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalModificarInsumo"
+                                                    data-id="@i.IdInsumo"
+                                                    data-apertura="@(i.FechaApertura?.ToString("yyyy-MM-dd") ?? "")"
+                                                    data-cantidad="@i.CantidadRestante.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-estado="@i.Estado"
+                                                    data-unidad="@i.UnidadMedida"
+                                                    title="Modificar envase">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            @if (editable)
+                                            {
+                                                <button type="button" class="btn btn-outline-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalBajaInsumo"
+                                                        data-id="@i.IdInsumo"
+                                                        data-idtipo="@i.IdTipoInsumo"
+                                                        data-label="#@i.IdInsumo - @i.TipoInsumoNombre"
+                                                        title="Dar de baja">
+                                                    <i class="bi bi-slash-circle"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">No hay insumos físicos registrados con los filtros actuales.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Alta Individual (CU Dar de alta insumo) -->
+<div class="modal fade" id="modalAltaIndividual" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-droplet-half me-2"></i>Dar de Alta Insumo Individual</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="DarAltaIndividual" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label mb-0 fw-semibold">Tipo de Insumo *</label>
+                            <button type="button" class="btn btn-sm btn-outline-success"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalAltaTipoRapido"
+                                    data-target-select="select-alta-indiv-tipo">
+                                <i class="bi bi-plus-lg"></i> Crear nuevo tipo aquí
+                            </button>
+                        </div>
+                        <select id="select-alta-indiv-tipo" name="IdTipoInsumo" class="form-select" required>
+                            <option value="">-- Seleccione tipo de insumo --</option>
+                            @foreach (var t in tipos)
+                            {
+                                <option value="@t.IdTipoInsumo"
+                                        data-contenido="@t.ContenidoNeto.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-unidad="@t.UnidadMedida">
+                                    @t.Nombre @(!string.IsNullOrWhiteSpace(t.Marca) ? $"({t.Marca})" : "") — @t.ContenidoNeto.ToString("0.###") @t.UnidadMedida
+                                </option>
+                            }
+                        </select>
+                        <small id="alta-indiv-unidad-hint" class="text-muted"></small>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Cantidad Restante *</label>
+                            <input type="number" step="0.001" min="0.001" id="alta-indiv-cantidad" name="CantidadRestante" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado inicial *</label>
+                            <select id="alta-indiv-estado" name="Estado" class="form-select">
+                                <option value="Cerrado" selected>Cerrado</option>
+                                <option value="Abierto">Abierto</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha Apertura (si ya fue abierto)</label>
+                            <input type="date" id="alta-indiv-fecha-apertura" name="FechaApertura" class="form-control" />
+                        </div>
+                    </div>
+
+                    <hr />
+                    <h6 class="text-primary mb-2">Lote y Compra Asociados (creación interna transaccional)</h6>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha Compra *</label>
+                            <input type="date" name="FechaCompra" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha Ingreso *</label>
+                            <input type="date" name="FechaIngreso" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha Vencimiento</label>
+                            <input type="date" name="FechaVencimiento" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Costo Unitario ($) *</label>
+                            <input type="number" step="0.01" min="0.01" name="CostoUnitario" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Proveedor</label>
+                            <input type="text" name="Proveedor" class="form-control" maxlength="150" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Comprobante</label>
+                            <input type="text" name="Comprobante" class="form-control" maxlength="120" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Número de Lote</label>
+                            <input type="text" name="NroLote" class="form-control" maxlength="80" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Motivo / Observación</label>
+                            <input type="text" name="Motivo" class="form-control" placeholder="Alta individual de insumo" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Registrar Insumo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Movimiento Rápido -->
+<div class="modal fade" id="modalMovimientoRapido" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Registrar Movimiento</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="RegistrarMovimiento" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnAction" value="Unidades" />
+                    <input type="hidden" id="mov-rapido-insumo-id" name="IdInsumo" />
+                    <p class="fw-semibold mb-2" id="mov-rapido-insumo-label"></p>
+                    <div class="mb-2">
+                        <label class="form-label">Tipo de Movimiento *</label>
+                        <select id="mov-rapido-tipo" name="TipoMovimiento" class="form-select" required>
+                            <option value="Consumo">Consumo</option>
+                            <option value="AjusteNegativo">Ajuste Negativo</option>
+                            <option value="AjustePositivo">Ajuste Positivo</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Cantidad *</label>
+                        <input type="number" step="0.001" min="0.001" id="mov-rapido-cantidad" name="Cantidad" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Motivo</label>
+                        <textarea id="mov-rapido-motivo" name="Motivo" class="form-control" rows="2" placeholder="Obligatorio para ajustes"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Registrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Modificar Insumo -->
+<div class="modal fade" id="modalModificarInsumo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Modificar Insumo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ModificarInsumo" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="edit-insumo-id" name="IdInsumo" />
+                    <div class="mb-2">
+                        <label class="form-label">Fecha de Apertura</label>
+                        <input type="date" id="edit-insumo-apertura" name="FechaApertura" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Cantidad Restante <span id="edit-insumo-unidad-hint" class="text-muted"></span> *</label>
+                        <input type="number" step="0.001" min="0" id="edit-insumo-cantidad" name="CantidadRestante" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Estado *</label>
+                        <select id="edit-insumo-estado" name="Estado" class="form-select">
+                            @foreach (var est in HairApp.Models.EstadosInsumo.Todos)
+                            {
+                                <option value="@est">@est</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Motivo (si modifica cantidad)</label>
+                        <input type="text" name="MotivoAjuste" class="form-control" placeholder="Ajuste de saldo" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Baja Insumo -->
+<div class="modal fade" id="modalBajaInsumo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-slash-circle me-2"></i>Dar de Baja Insumo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="DarDeBajaInsumo" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="baja-insumo-id" name="idInsumo" />
+                    <p>El envase <strong id="baja-insumo-label"></strong> se marcará como <strong>Inactivo</strong>.</p>
+                    <div id="baja-insumo-servicios-alerta" class="alert alert-warning d-none small"></div>
+                    <div class="mb-2">
+                        <label class="form-label">Motivo de baja *</label>
+                        <textarea name="motivo" class="form-control" rows="2" required placeholder="Ej: Envase roto / vencido"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Confirmar Baja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Alta Rápida TipoInsumo (<<extend>>) -->
+<div class="modal fade" id="modalAltaTipoRapido" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Alta Rápida de Tipo de Insumo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-alta-tipo-rapido">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="rapido-tipo-target-select" value="select-alta-indiv-tipo" />
+                    <div id="rapido-tipo-error" class="alert alert-danger d-none py-2 small"></div>
+                    <div class="mb-2">
+                        <label class="form-label">Nombre *</label>
+                        <input name="Nombre" class="form-control" maxlength="150" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Marca</label>
+                        <input name="Marca" class="form-control" maxlength="100" />
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Unidad *</label>
+                            <input name="UnidadMedida" class="form-control" maxlength="20" placeholder="ml" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Contenido *</label>
+                            <input name="ContenidoNeto" type="number" step="0.001" min="0.001" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stock Mín. *</label>
+                            <input name="StockMinimo" type="number" min="1" value="1" class="form-control" required />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Crear y Seleccionar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/inventario.js" asp-append-version="true"></script>
+}

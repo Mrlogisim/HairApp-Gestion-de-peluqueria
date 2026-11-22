@@ -1,0 +1,165 @@
+@model List<HairApp.Models.ViewModels.ExistenciaTipoInsumoVm>
+
+@{
+    ViewData["Title"] = "Existencias - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var totalProductos = Model.Count;
+    var bajoStockCount = Model.Count(x => x.BajoStock);
+    var porVencerCount = Model.Sum(x => x.EnvasesPorVencer);
+    var envasesDisponiblesTotal = Model.Sum(x => x.EnvasesDisponibles);
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-primary border-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Tipos en catálogo</small>
+                    <span class="fs-4 fw-bold text-primary">@totalProductos</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-success border-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Envases disponibles</small>
+                    <span class="fs-4 fw-bold text-success">@envasesDisponiblesTotal</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-danger border-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Productos bajo stock mínimo</small>
+                    <span class="fs-4 fw-bold text-danger">@bajoStockCount</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-start border-warning border-4">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Envases por vencer (≤ 30 días)</small>
+                    <span class="fs-4 fw-bold text-warning">@porVencerCount</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <form method="get" asp-action="Existencias" class="card card-body shadow-sm mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="search" class="form-control" value="@ViewBag.Search"
+                       placeholder="Buscar producto por nombre, marca o unidad..." />
+            </div>
+            <div class="col-md-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="soloBajoStock" value="true" id="chkBajoStock"
+                           checked="@(ViewBag.SoloBajoStock == true)" />
+                    <label class="form-check-label" for="chkBajoStock">Solo bajo stock mínimo</label>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="incluirInactivos" value="true" id="chkInactivos"
+                           checked="@(ViewBag.IncluirInactivos == true)" />
+                    <label class="form-check-label" for="chkInactivos">Incluir inactivos</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filtrar
+                </button>
+                <a asp-action="Existencias" class="btn btn-outline-secondary" title="Limpiar">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Tabla -->
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Presentación</th>
+                            <th class="text-center">Cerrados / Abiertos</th>
+                            <th class="text-end">Disponibles</th>
+                            <th class="text-end">Stock Mínimo</th>
+                            <th class="text-end">Cantidad Total Restante</th>
+                            <th>Próx. Vencimiento</th>
+                            <th class="text-center">Alerta</th>
+                            <th class="text-center">Accesos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@item.Nombre</div>
+                                        <small class="text-muted">@(string.IsNullOrWhiteSpace(item.Marca) ? "Sin marca" : item.Marca)</small>
+                                    </td>
+                                    <td>@item.ContenidoNeto.ToString("0.###") @item.UnidadMedida</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary">@item.EnvasesCerrados</span> /
+                                        <span class="badge bg-info text-dark">@item.EnvasesAbiertos</span>
+                                    </td>
+                                    <td class="text-end fw-bold">@item.EnvasesDisponibles</td>
+                                    <td class="text-end">@item.StockMinimo</td>
+                                    <td class="text-end">@item.CantidadTotalRestante.ToString("0.###") @item.UnidadMedida</td>
+                                    <td>
+                                        @if (item.ProximoVencimiento.HasValue)
+                                        {
+                                            <span>@item.ProximoVencimiento.Value.ToString("dd/MM/yyyy")</span>
+                                            @if (item.EnvasesPorVencer > 0)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1">@item.EnvasesPorVencer por vencer</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">-</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (item.BajoStock)
+                                        {
+                                            <span class="badge bg-danger">Bajo stock</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success">OK</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="Lotes" asp-route-idTipoInsumo="@item.IdTipoInsumo"
+                                               class="btn btn-outline-primary" title="Ver lotes">Lotes (@item.TotalLotes)</a>
+                                            <a asp-action="Unidades" asp-route-idTipoInsumo="@item.IdTipoInsumo"
+                                               class="btn btn-outline-secondary" title="Ver envases">Envases</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center text-muted py-4">No hay existencias para mostrar.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

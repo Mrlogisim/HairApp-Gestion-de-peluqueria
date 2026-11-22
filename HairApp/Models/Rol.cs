@@ -1,17 +1,16 @@
-﻿using Microsoft.AspNetCore.Identity;
-using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
 
 namespace HairApp.Models
 {
-    public class Rol : IdentityRole<int> // Usamos int como PK
+    /// <summary>Entidad "Rol" del modelo oficial 2026, unificada con Identity (IdentityRole&lt;int&gt;).</summary>
+    public class Rol : IdentityRole<int>
     {
-        [MaxLength(100)]
-        public string Descripcion { get; set; }
+        public string? Descripcion { get; set; }
 
-        // Relación uno a uno con Usuario
-        public Usuario Usuario { get; set; } // Propiedad de navegación
+        // Rol (1) ─── (N) Usuario
+        public ICollection<Usuario>? Usuarios { get; set; }
 
-        // Relación con permisos
-        public ICollection<Rol_Permiso> Rol_permisos { get; set; }
+        // Relación con permisos (N:M mediante Rol_Permisos)
+        public ICollection<Rol_Permiso>? Rol_permisos { get; set; }
     }
 }

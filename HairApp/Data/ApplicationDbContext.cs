@@ -1,133 +1,168 @@
-﻿using Microsoft.EntityFrameworkCore;
 using HairApp.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace HairApp.Data
 {
-    public class ApplicationDbContext : IdentityDbContext
+    /// <summary>
+    /// Contexto único de la aplicación. Identity unificado: IdentityDbContext&lt;Usuario, Rol, int&gt; (decisión D-01).
+    /// Cubre las 29 entidades del modelo oficial 2026.
+    /// </summary>
+    public class ApplicationDbContext : IdentityDbContext<Usuario, Rol, int>
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options) { }
 
-        public DbSet<Cliente> Clientes { get; set; }
-        public DbSet<Peluquero> Peluqueros { get; set; }
-        public DbSet<Insumo> Insumos { get; set; }
-        public DbSet<Servicio> Servicios { get; set; }
-        public DbSet<PeluqueroServicio> PeluqueroServicios { get; set; }
-        public DbSet<Turno> Turnos { get; set; }
+        // 1. Seguridad, roles y auditoría (Usuario y Rol se exponen por Users / Roles de IdentityDbContext)
         public DbSet<Usuario> Usuarios { get; set; }
-        public DbSet<Rol> Roles { get; set; }
         public DbSet<Permisos> Permisos { get; set; }
         public DbSet<Rol_Permiso> RolPermisos { get; set; }
-        public DbSet<ServicioInsumo> ServicioInsumo { get; set; }
+        public DbSet<Auditoria> Auditorias { get; set; }
 
-        // Método para configurar el modelo de datos y las relaciones entre
-        // las entidades de Entity Framework Core
+        // 2. Clientes y peluqueros
+        public DbSet<Cliente> Clientes { get; set; }
+        public DbSet<Peluquero> Peluqueros { get; set; }
+
+        // 3. Agenda y disponibilidad
+        public DbSet<AgendaPeluquero> AgendasPeluquero { get; set; }
+        public DbSet<HorarioSemanalDetalle> HorariosSemanalDetalle { get; set; }
+        public DbSet<ExcepcionHorario> ExcepcionesHorario { get; set; }
+
+        // 4. Turnos, ventas y reseñas
+        public DbSet<Turno> Turnos { get; set; }
+        public DbSet<TurnoDetalles> TurnoDetalles { get; set; }
+        public DbSet<Reseña> Reseñas { get; set; }
+        public DbSet<VentaTurno> VentasTurno { get; set; }
+        public DbSet<VentaDetalle> VentasDetalle { get; set; }
+
+        // 5. Servicios y promociones
+        public DbSet<Servicio> Servicios { get; set; }
+        public DbSet<PeluqueroServicio> PeluqueroServicios { get; set; }
+        public DbSet<Promocion> Promociones { get; set; }
+        public DbSet<PromoServicio> PromoServicios { get; set; }
+        public DbSet<ClientePromocion> ClientePromociones { get; set; }
+
+        // 6. Inventario (TipoInsumo -> LoteInsumo -> Insumo) y equipamiento
+        public DbSet<TipoInsumo> TiposInsumo { get; set; }
+        public DbSet<Compra> Compras { get; set; }
+        public DbSet<LoteInsumo> LotesInsumo { get; set; }
+        public DbSet<Insumo> Insumos { get; set; }
+        public DbSet<MovimientoInventario> MovimientosInventario { get; set; }
+        public DbSet<ServicioInsumo> ServicioInsumo { get; set; }
+        public DbSet<TipoEquipamiento> TiposEquipamiento { get; set; }
+        public DbSet<Equipamiento> Equipamientos { get; set; }
+        public DbSet<ServicioTipoEquipamiento> ServicioTipoEquipamientos { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
+            // ------------------------------------------------------------------
+            // Identity unificado (claves int). Se conservan los nombres físicos
+            // "Usuarios" / "Roles" ya existentes. Las tablas auxiliares usan nombres
+            // propios para no colisionar con las tablas heredadas AspNet* (clave string),
+            // que se conservan intactas en la base de datos (no se eliminan).
+            // ------------------------------------------------------------------
+            modelBuilder.Entity<Usuario>(b =>
+            {
+                b.ToTable("Usuarios");
+                b.HasIndex(u => u.NormalizedUserName).HasDatabaseName("UX_Usuarios_NormalizedUserName").IsUnique();
+                b.HasIndex(u => u.NormalizedEmail).HasDatabaseName("IX_Usuarios_NormalizedEmail");
 
-            // --- 🔧 Configurar las fechas de Insumo para usar timestamp sin zona horaria ---
-            modelBuilder.Entity<Insumo>()
-                .Property(i => i.FechaVencimiento)
-                .HasColumnType("timestamp without time zone");
+                // Rol (1) ─── (N) Usuario: ya no hay índice UNIQUE sobre IdRol
+                b.HasOne(u => u.Rol)
+                    .WithMany(r => r.Usuarios)
+                    .HasForeignKey(u => u.IdRol)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
-            modelBuilder.Entity<Insumo>()
-                .Property(i => i.FechaUltimaReposicion)
-                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Rol>(b =>
+            {
+                b.ToTable("Roles");
+                b.HasIndex(r => r.NormalizedName).HasDatabaseName("UX_Roles_NormalizedName").IsUnique();
+            });
 
+            modelBuilder.Entity<IdentityUserClaim<int>>().ToTable("UsuarioClaims");
+            modelBuilder.Entity<IdentityUserRole<int>>().ToTable("UsuarioRoles");
+            modelBuilder.Entity<IdentityUserLogin<int>>().ToTable("UsuarioLogins");
+            modelBuilder.Entity<IdentityUserToken<int>>().ToTable("UsuarioTokens");
+            modelBuilder.Entity<IdentityRoleClaim<int>>().ToTable("RolClaims");
 
-            // Configuración de la relación muchos a muchos Peluquero-Servicio
-            modelBuilder.Entity<PeluqueroServicio>()
-                .HasKey(ps => new { ps.PeluqueroId, ps.ServicioId });
+            // ------------------------------------------------------------------
+            // Tablas asociativas con clave compuesta
+            // ------------------------------------------------------------------
+            modelBuilder.Entity<Rol_Permiso>(b =>
+            {
+                b.HasKey(rp => new { rp.Id_Rol, rp.Id_Permiso });
+                b.HasOne(rp => rp.Rol).WithMany(r => r.Rol_permisos).HasForeignKey(rp => rp.Id_Rol);
+                b.HasOne(rp => rp.Permiso).WithMany(p => p.Rol_permisos).HasForeignKey(rp => rp.Id_Permiso);
+            });
 
-            modelBuilder.Entity<PeluqueroServicio>() // Peluquero
-                .HasOne(ps => ps.Peluquero)
-                .WithMany(p => p.PeluqueroServicios)
-                .HasForeignKey(ps => ps.PeluqueroId);
+            modelBuilder.Entity<PeluqueroServicio>(b =>
+            {
+                b.HasKey(ps => new { ps.PeluqueroId, ps.ServicioId });
+                b.HasOne(ps => ps.Peluquero).WithMany(p => p.PeluqueroServicios).HasForeignKey(ps => ps.PeluqueroId);
+                b.HasOne(ps => ps.Servicio).WithMany(s => s.PeluqueroServicios).HasForeignKey(ps => ps.ServicioId);
+            });
 
-            modelBuilder.Entity<PeluqueroServicio>() // Servicio
-                .HasOne(ps => ps.Servicio)
-                .WithMany(s => s.PeluqueroServicios)
-                .HasForeignKey(ps => ps.ServicioId);
+            // TurnoDetalles: PK (id_peluquero, id_turno, id_servicio). Id_Servicio ahora apunta a Servicio (antes a Cliente).
+            modelBuilder.Entity<TurnoDetalles>(b =>
+            {
+                b.HasKey(td => new { td.Id_Turno, td.Id_Servicio, td.Id_Peluquero });
+                b.HasOne(td => td.Turno).WithMany(t => t.Detalles).HasForeignKey(td => td.Id_Turno);
+                b.HasOne(td => td.Servicio).WithMany(s => s.TurnoDetalles).HasForeignKey(td => td.Id_Servicio);
+                b.HasOne(td => td.Peluquero).WithMany(p => p.TurnoDetalles).HasForeignKey(td => td.Id_Peluquero);
+            });
 
+            // ServicioInsumo: PK (id_tipoInsumo, id_servicio) -> receta por tipo de producto
+            modelBuilder.Entity<ServicioInsumo>(b =>
+            {
+                b.HasKey(si => new { si.Id_TipoInsumo, si.Id_Servicio });
+                b.HasOne(si => si.TipoInsumo).WithMany(t => t.ServicioInsumo).HasForeignKey(si => si.Id_TipoInsumo);
+                b.HasOne(si => si.Servicio).WithMany(s => s.ServicioInsumo).HasForeignKey(si => si.Id_Servicio);
+            });
 
+            modelBuilder.Entity<ServicioTipoEquipamiento>(b =>
+            {
+                b.HasKey(x => new { x.IdServicio, x.IdTipoEquipamiento });
+                b.HasOne(x => x.Servicio).WithMany(s => s.ServicioTipoEquipamientos).HasForeignKey(x => x.IdServicio);
+                b.HasOne(x => x.TipoEquipamiento).WithMany(t => t.ServicioTipoEquipamientos).HasForeignKey(x => x.IdTipoEquipamiento);
+            });
 
-            // Configuración de la relación Rol-Permiso
-            modelBuilder.Entity<Rol_Permiso>()
-                .HasKey(rp => new { rp.Id_Rol, rp.Id_Permiso });
+            modelBuilder.Entity<PromoServicio>(b =>
+            {
+                b.HasKey(x => new { x.IdServicio, x.IdPromocion });
+                b.HasOne(x => x.Servicio).WithMany(s => s.PromoServicios).HasForeignKey(x => x.IdServicio);
+                b.HasOne(x => x.Promocion).WithMany(p => p.PromoServicios).HasForeignKey(x => x.IdPromocion);
+            });
 
-            modelBuilder.Entity<Rol_Permiso>() // Rol
-                .HasOne(rp => rp.Rol)
-                .WithMany(r => r.Rol_permisos)
-                .HasForeignKey(rp => rp.Id_Rol);
+            // ------------------------------------------------------------------
+            // Perfiles: Usuario (1) ─── (N) Cliente / Peluquero (sin UNIQUE: V-04 pendiente)
+            // ------------------------------------------------------------------
+            modelBuilder.Entity<Cliente>()
+                .HasOne(c => c.Usuario).WithMany(u => u.Clientes).HasForeignKey(c => c.IdUsuario);
 
-            modelBuilder.Entity<Rol_Permiso>() // Permiso
-                .HasOne(rp => rp.Permiso)
-                .WithMany(p => p.Rol_permisos)
-                .HasForeignKey(rp => rp.Id_Permiso);
+            modelBuilder.Entity<Peluquero>()
+                .HasOne(p => p.Usuario).WithMany(u => u.Peluqueros).HasForeignKey(p => p.IdUsuario);
 
+            // ------------------------------------------------------------------
+            // Datos históricos / trazabilidad: sin borrado en cascada (Restrict), salvo
+            // las tablas asociativas ya existentes y las auxiliares de Identity.
+            // ------------------------------------------------------------------
+            var conCascada = new HashSet<Type>
+            {
+                typeof(Rol_Permiso), typeof(PeluqueroServicio),
+                typeof(IdentityUserClaim<int>), typeof(IdentityUserRole<int>), typeof(IdentityUserLogin<int>),
+                typeof(IdentityUserToken<int>), typeof(IdentityRoleClaim<int>)
+            };
 
-
-            // Configuración de la relación uno a uno Usuario-Rol
-            modelBuilder.Entity<Usuario>()
-                .HasOne(u => u.Rol)
-                .WithOne(r => r.Usuario)
-                .HasForeignKey<Usuario>(u => u.IdRol);
-
-
-
-            // Configuración de la relación muchos a muchos Turno-Clientes
-            modelBuilder.Entity<TurnoClientes>()
-                .HasKey(tc => new { tc.Id_cliente, tc.Id_turno}); // Clave compuesta
-
-            modelBuilder.Entity<TurnoClientes>() // Cliente
-                .HasOne(tc => tc.Cliente)
-                .WithMany(c => c.TurnoClientes)
-                .HasForeignKey(tc => tc.Id_cliente);
-
-            modelBuilder.Entity<TurnoClientes>() // Turno
-                .HasOne(tc => tc.Turno)
-                .WithMany(t => t.TurnoClientes)
-                .HasForeignKey(tc => tc.Id_turno);
-
-
-
-            // Configuración de la relación muchos a muchos Servicio-insumo
-            modelBuilder.Entity<ServicioInsumo>()
-                .HasKey(tc => new { tc.Id_Servicio, tc.Id_Insumo }); // Clave compuesta
-
-            modelBuilder.Entity<ServicioInsumo>() // Servicio
-                .HasOne(tc => tc.Servicio)
-                .WithMany(c => c.ServicioInsumo)
-                .HasForeignKey(tc => tc.Id_Servicio);
-
-            modelBuilder.Entity<ServicioInsumo>() // Insumo
-                .HasOne(tc => tc.Insumo)
-                .WithMany(t => t.ServicioInsumo)
-                .HasForeignKey(tc => tc.Id_Insumo);
-
-
-
-            // Configuración de la clave compuesta para Turno-Detalles
-            modelBuilder.Entity<TurnoDetalles>()
-                .HasKey(td => new { td.Id_Turno, td.Id_Cliente, td.Id_Peluquero });
-
-            modelBuilder.Entity<TurnoDetalles>() // Turno
-                .HasOne(td => td.Turno)
-                .WithMany(t => t.Detalles)
-                .HasForeignKey(td => td.Id_Turno);
-
-            modelBuilder.Entity<TurnoDetalles>() // Cliente
-                .HasOne(td => td.Cliente)
-                .WithMany(c => c.TurnoDetalles)
-                .HasForeignKey(td => td.Id_Cliente);
-
-            modelBuilder.Entity<TurnoDetalles>() // Peluquero
-                .HasOne(td => td.Peluquero)
-                .WithMany(p => p.TurnoDetalles)
-                .HasForeignKey(td => td.Id_Peluquero);
+            foreach (var fk in modelBuilder.Model.GetEntityTypes()
+                         .Where(e => !conCascada.Contains(e.ClrType))
+                         .SelectMany(e => e.GetForeignKeys()))
+            {
+                fk.DeleteBehavior = DeleteBehavior.Restrict;
+            }
         }
     }
 }

@@ -1,0 +1,379 @@
+@model List<HairApp.Models.ViewModels.LoteResumenVm>
+
+@{
+    ViewData["Title"] = "Lotes - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var tipos = ViewBag.TiposInsumo as List<HairApp.Models.TipoInsumo> ?? new();
+    var compras = ViewBag.ComprasRecientes as List<HairApp.Models.Compra> ?? new();
+}
+
+<div class="container-fluid mt-2">
+    <partial name="_InventarioNav" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="mb-0">Lotes de Insumos</h5>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalRegistrarLote">
+            <i class="bi bi-plus-circle me-1"></i>Registrar Ingreso de Lote
+        </button>
+    </div>
+
+    <!-- Filtros (CU Buscar lote) -->
+    <form method="get" asp-action="Lotes" class="card card-body shadow-sm mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Buscar (ID, N° lote, producto, comprobante)</label>
+                <input type="text" name="search" class="form-control" value="@ViewBag.Search" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Tipo de Insumo</label>
+                <select name="idTipoInsumo" class="form-select">
+                    <option value="">Todos</option>
+                    @foreach (var t in tipos)
+                    {
+                        <option value="@t.IdTipoInsumo" selected="@(ViewBag.IdTipoInsumo != null && (int)ViewBag.IdTipoInsumo == t.IdTipoInsumo)">
+                            @t.Nombre @(!string.IsNullOrWhiteSpace(t.Marca) ? $"({t.Marca})" : "")
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Proveedor</label>
+                <input type="text" name="proveedor" class="form-control" value="@ViewBag.Proveedor" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Venc. hasta</label>
+                <input type="date" name="vencimientoHasta" class="form-control" value="@ViewBag.VencimientoHasta" />
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1"><i class="bi bi-search"></i> Filtrar</button>
+                <a asp-action="Lotes" class="btn btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>Lote</th>
+                            <th>Producto</th>
+                            <th>Compra / Proveedor</th>
+                            <th>Ingreso</th>
+                            <th>Vencimiento</th>
+                            <th class="text-center">Envases (Activos / Total)</th>
+                            <th class="text-end">Costo Unit.</th>
+                            <th class="text-center" style="width: 190px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Any())
+                        {
+                            foreach (var l in Model)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@(string.IsNullOrWhiteSpace(l.NroLote) ? $"Lote #{l.IdLote}" : l.NroLote)</div>
+                                        <small class="text-muted">ID #@l.IdLote</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@l.TipoInsumoNombre</div>
+                                        <small class="text-muted">@(string.IsNullOrWhiteSpace(l.Marca) ? "Sin marca" : l.Marca) · @l.UnidadMedida</small>
+                                    </td>
+                                    <td>
+                                        <a asp-action="DetalleCompra" asp-route-id="@l.IdCompra" class="text-decoration-none">
+                                            Compra #@l.IdCompra
+                                        </a>
+                                        <div class="small text-muted">@(l.Proveedor ?? "Proveedor N/D") @(!string.IsNullOrWhiteSpace(l.Comprobante) ? $"· {l.Comprobante}" : "")</div>
+                                    </td>
+                                    <td>@l.FechaIngreso.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        @if (l.FechaVencimiento.HasValue)
+                                        {
+                                            <span>@l.FechaVencimiento.Value.ToString("dd/MM/yyyy")</span>
+                                            if (l.EstaVencido)
+                                            {
+                                                <span class="badge bg-danger ms-1">Vencido</span>
+                                            }
+                                            else if (l.ProximoAVencer)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1">Por vencer</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Sin vencimiento</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary">@l.EnvasesActivos</span> / @l.CantidadEnvases
+                                        <div class="small text-muted">@l.CantidadRestanteTotal.ToString("0.###") @l.UnidadMedida</div>
+                                    </td>
+                                    <td class="text-end">$@l.CostoUnitario.ToString("N2")</td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="DetalleLote" asp-route-id="@l.IdLote" class="btn btn-outline-info" title="Ver envases generados">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-outline-warning"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalModificarLote"
+                                                    data-id="@l.IdLote"
+                                                    data-nro="@l.NroLote"
+                                                    data-vencimiento="@(l.FechaVencimiento?.ToString("yyyy-MM-dd") ?? "")"
+                                                    data-costo="@l.CostoUnitario.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    title="Modificar lote">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            @if (l.EnvasesActivos > 0)
+                                            {
+                                                <button type="button" class="btn btn-outline-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalBajaLote"
+                                                        data-id="@l.IdLote"
+                                                        data-nombre="@(string.IsNullOrWhiteSpace(l.NroLote) ? $"Lote #{l.IdLote}" : l.NroLote) (@l.TipoInsumoNombre)"
+                                                        title="Dar de baja lote">
+                                                    <i class="bi bi-slash-circle"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">No hay lotes registrados.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Registrar Ingreso de Lote -->
+<div class="modal fade" id="modalRegistrarLote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-boxes me-2"></i>Registrar Ingreso de Lote</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="RegistrarLote" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label mb-0 fw-semibold">Tipo de Insumo (Catálogo) *</label>
+                            <button type="button" class="btn btn-sm btn-outline-success"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalAltaTipoRapido"
+                                    data-target-select="select-lote-tipo">
+                                <i class="bi bi-plus-lg"></i> Crear nuevo tipo aquí
+                            </button>
+                        </div>
+                        <select id="select-lote-tipo" name="IdTipoInsumo" class="form-select" required>
+                            <option value="">-- Seleccione un tipo de insumo --</option>
+                            @foreach (var t in tipos)
+                            {
+                                <option value="@t.IdTipoInsumo"
+                                        data-contenido="@t.ContenidoNeto.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-unidad="@t.UnidadMedida">
+                                    @t.Nombre @(!string.IsNullOrWhiteSpace(t.Marca) ? $"({t.Marca})" : "") — @t.ContenidoNeto.ToString("0.###") @t.UnidadMedida
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <hr />
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 text-primary">1. Compra Asociada (Obligatoria)</h6>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="chk-usar-compra-existente" name="UsarCompraExistente" value="true" />
+                            <label class="form-check-label small" for="chk-usar-compra-existente">Asociar a una compra existente</label>
+                        </div>
+                    </div>
+
+                    <div id="bloque-compra-existente" class="mb-3 d-none">
+                        <label class="form-label">Seleccionar Compra *</label>
+                        <select name="IdCompraExistente" class="form-select">
+                            <option value="">-- Seleccione compra --</option>
+                            @foreach (var c in compras)
+                            {
+                                <option value="@c.IdCompra">#@c.IdCompra · @c.FechaCompra.ToString("dd/MM/yyyy") · @(c.Proveedor ?? "N/D") (@(c.Comprobante ?? "Sin comp.")) — $@c.Total.ToString("N2")</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div id="bloque-compra-nueva" class="row g-2 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Fecha Compra *</label>
+                            <input type="date" name="FechaCompra" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Proveedor</label>
+                            <input type="text" name="Proveedor" class="form-control" maxlength="150" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Comprobante</label>
+                            <input type="text" name="Comprobante" class="form-control" maxlength="120" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Total ($)</label>
+                            <input type="number" step="0.01" min="0.01" id="lote-total-compra" name="TotalCompra" class="form-control" />
+                        </div>
+                    </div>
+
+                    <hr />
+                    <h6 class="text-primary mb-2">2. Datos del Lote y Envases Físicos</h6>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Número de Lote</label>
+                            <input type="text" name="NroLote" class="form-control" maxlength="80" placeholder="Opcional" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha de Ingreso *</label>
+                            <input type="date" name="FechaIngreso" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha de Vencimiento</label>
+                            <input type="date" name="FechaVencimiento" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Cantidad de Envases *</label>
+                            <input type="number" id="lote-cantidad-envases" name="CantidadEnvases" class="form-control" min="1" max="10000" value="1" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Costo Unitario ($) *</label>
+                            <input type="number" step="0.01" min="0.01" id="lote-costo-unitario" name="CostoUnitario" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info mt-3 mb-0 py-2 small" id="lote-preview-envases">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Se generará automáticamente <strong>1</strong> envase físico en estado <strong>Cerrado</strong> al confirmar.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Confirmar Ingreso de Lote</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Modificar Lote -->
+<div class="modal fade" id="modalModificarLote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Modificar Lote</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ModificarLote" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="edit-lote-id" name="IdLote" />
+                    <div class="mb-3">
+                        <label class="form-label">Número de Lote</label>
+                        <input type="text" id="edit-lote-nro" name="NroLote" class="form-control" maxlength="80" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Fecha de Vencimiento</label>
+                        <input type="date" id="edit-lote-vencimiento" name="FechaVencimiento" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Costo Unitario ($) *</label>
+                        <input type="number" step="0.01" min="0.01" id="edit-lote-costo" name="CostoUnitario" class="form-control" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Baja Lote -->
+<div class="modal fade" id="modalBajaLote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-slash-circle me-2"></i>Dar de Baja Lote</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="DarDeBajaLote" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="baja-lote-id" name="idLote" />
+                    <p>Se marcarán como <strong>Inactivos</strong> todos los envases disponibles de <strong id="baja-lote-nombre"></strong> y se registrará la baja en movimientos.</p>
+                    <div class="mb-2">
+                        <label class="form-label">Motivo de la baja *</label>
+                        <textarea name="motivo" class="form-control" rows="2" required placeholder="Ej: Lote vencido / envases dañados"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Confirmar Baja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Alta Rápida TipoInsumo (<<extend>>) -->
+<div class="modal fade" id="modalAltaTipoRapido" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Alta Rápida de Tipo de Insumo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-alta-tipo-rapido">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="rapido-tipo-target-select" value="select-lote-tipo" />
+                    <div id="rapido-tipo-error" class="alert alert-danger d-none py-2 small"></div>
+                    <div class="mb-2">
+                        <label class="form-label">Nombre *</label>
+                        <input name="Nombre" class="form-control" maxlength="150" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Marca</label>
+                        <input name="Marca" class="form-control" maxlength="100" />
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Unidad *</label>
+                            <input name="UnidadMedida" class="form-control" maxlength="20" placeholder="ml" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Contenido *</label>
+                            <input name="ContenidoNeto" type="number" step="0.001" min="0.001" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Stock Mín. *</label>
+                            <input name="StockMinimo" type="number" min="1" value="1" class="form-control" required />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Crear y Seleccionar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/inventario.js" asp-append-version="true"></script>
+}
