@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 # Respaldos locales de base de datos PostgreSQL
 backups/
+
+# Archivos de configuración de carpetas de Windows
+desktop.ini
