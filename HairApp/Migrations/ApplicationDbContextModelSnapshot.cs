@@ -205,6 +205,23 @@ namespace HairApp.Migrations
                     b.ToTable("Compra");
                 });
 
+            modelBuilder.Entity("HairApp.Models.DetalleEquipamiento", b =>
+                {
+                    b.Property<int>("IdTipoEquipamiento")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_tipoEquipamiento");
+
+                    b.Property<int>("IdEquipamiento")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_equipamiento");
+
+                    b.HasKey("IdTipoEquipamiento", "IdEquipamiento");
+
+                    b.HasIndex("IdEquipamiento");
+
+                    b.ToTable("DetalleEquipamiento");
+                });
+
             modelBuilder.Entity("HairApp.Models.Equipamiento", b =>
                 {
                     b.Property<int>("IdEquipamiento")
@@ -224,10 +241,6 @@ namespace HairApp.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("estado");
 
-                    b.Property<int>("IdTipoEquipamiento")
-                        .HasColumnType("integer")
-                        .HasColumnName("id_tipoEquipamiento");
-
                     b.Property<string>("Marca")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -245,8 +258,6 @@ namespace HairApp.Migrations
                         .HasColumnName("nro_serie");
 
                     b.HasKey("IdEquipamiento");
-
-                    b.HasIndex("IdTipoEquipamiento");
 
                     b.ToTable("Equipamiento");
                 });
@@ -700,6 +711,27 @@ namespace HairApp.Migrations
                     b.ToTable("Servicios");
                 });
 
+            modelBuilder.Entity("HairApp.Models.ServicioEquipamiento", b =>
+                {
+                    b.Property<int>("IdServicio")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_servicio");
+
+                    b.Property<int>("IdEquipamiento")
+                        .HasColumnType("integer")
+                        .HasColumnName("id_equipamiento");
+
+                    b.Property<int>("CantidadRequerida")
+                        .HasColumnType("integer")
+                        .HasColumnName("cantidad_requerida");
+
+                    b.HasKey("IdServicio", "IdEquipamiento");
+
+                    b.HasIndex("IdEquipamiento");
+
+                    b.ToTable("ServicioEquipamiento");
+                });
+
             modelBuilder.Entity("HairApp.Models.ServicioInsumo", b =>
                 {
                     b.Property<int>("Id_TipoInsumo")
@@ -720,27 +752,6 @@ namespace HairApp.Migrations
                     b.HasIndex("Id_Servicio");
 
                     b.ToTable("ServicioInsumo");
-                });
-
-            modelBuilder.Entity("HairApp.Models.ServicioTipoEquipamiento", b =>
-                {
-                    b.Property<int>("IdServicio")
-                        .HasColumnType("integer")
-                        .HasColumnName("id_servicio");
-
-                    b.Property<int>("IdTipoEquipamiento")
-                        .HasColumnType("integer")
-                        .HasColumnName("id_tipoEquipamiento");
-
-                    b.Property<int>("CantidadRequerida")
-                        .HasColumnType("integer")
-                        .HasColumnName("cantidad_requerida");
-
-                    b.HasKey("IdServicio", "IdTipoEquipamiento");
-
-                    b.HasIndex("IdTipoEquipamiento");
-
-                    b.ToTable("ServicioTipoEquipamiento");
                 });
 
             modelBuilder.Entity("HairApp.Models.TipoEquipamiento", b =>
@@ -1237,13 +1248,21 @@ namespace HairApp.Migrations
                     b.Navigation("Turno");
                 });
 
-            modelBuilder.Entity("HairApp.Models.Equipamiento", b =>
+            modelBuilder.Entity("HairApp.Models.DetalleEquipamiento", b =>
                 {
-                    b.HasOne("HairApp.Models.TipoEquipamiento", "TipoEquipamiento")
-                        .WithMany("Equipamientos")
-                        .HasForeignKey("IdTipoEquipamiento")
+                    b.HasOne("HairApp.Models.Equipamiento", "Equipamiento")
+                        .WithMany("DetalleEquipamientos")
+                        .HasForeignKey("IdEquipamiento")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("HairApp.Models.TipoEquipamiento", "TipoEquipamiento")
+                        .WithMany("DetalleEquipamientos")
+                        .HasForeignKey("IdTipoEquipamiento")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Equipamiento");
 
                     b.Navigation("TipoEquipamiento");
                 });
@@ -1398,6 +1417,25 @@ namespace HairApp.Migrations
                     b.Navigation("Rol");
                 });
 
+            modelBuilder.Entity("HairApp.Models.ServicioEquipamiento", b =>
+                {
+                    b.HasOne("HairApp.Models.Equipamiento", "Equipamiento")
+                        .WithMany("ServicioEquipamientos")
+                        .HasForeignKey("IdEquipamiento")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HairApp.Models.Servicio", "Servicio")
+                        .WithMany("ServicioEquipamientos")
+                        .HasForeignKey("IdServicio")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipamiento");
+
+                    b.Navigation("Servicio");
+                });
+
             modelBuilder.Entity("HairApp.Models.ServicioInsumo", b =>
                 {
                     b.HasOne("HairApp.Models.Servicio", "Servicio")
@@ -1415,25 +1453,6 @@ namespace HairApp.Migrations
                     b.Navigation("Servicio");
 
                     b.Navigation("TipoInsumo");
-                });
-
-            modelBuilder.Entity("HairApp.Models.ServicioTipoEquipamiento", b =>
-                {
-                    b.HasOne("HairApp.Models.Servicio", "Servicio")
-                        .WithMany("ServicioTipoEquipamientos")
-                        .HasForeignKey("IdServicio")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("HairApp.Models.TipoEquipamiento", "TipoEquipamiento")
-                        .WithMany("ServicioTipoEquipamientos")
-                        .HasForeignKey("IdTipoEquipamiento")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Servicio");
-
-                    b.Navigation("TipoEquipamiento");
                 });
 
             modelBuilder.Entity("HairApp.Models.Turno", b =>
@@ -1585,6 +1604,13 @@ namespace HairApp.Migrations
                     b.Navigation("Lotes");
                 });
 
+            modelBuilder.Entity("HairApp.Models.Equipamiento", b =>
+                {
+                    b.Navigation("DetalleEquipamientos");
+
+                    b.Navigation("ServicioEquipamientos");
+                });
+
             modelBuilder.Entity("HairApp.Models.Insumo", b =>
                 {
                     b.Navigation("Movimientos");
@@ -1629,9 +1655,9 @@ namespace HairApp.Migrations
 
                     b.Navigation("PromoServicios");
 
-                    b.Navigation("ServicioInsumo");
+                    b.Navigation("ServicioEquipamientos");
 
-                    b.Navigation("ServicioTipoEquipamientos");
+                    b.Navigation("ServicioInsumo");
 
                     b.Navigation("TurnoDetalles");
 
@@ -1640,9 +1666,7 @@ namespace HairApp.Migrations
 
             modelBuilder.Entity("HairApp.Models.TipoEquipamiento", b =>
                 {
-                    b.Navigation("Equipamientos");
-
-                    b.Navigation("ServicioTipoEquipamientos");
+                    b.Navigation("DetalleEquipamientos");
                 });
 
             modelBuilder.Entity("HairApp.Models.TipoInsumo", b =>

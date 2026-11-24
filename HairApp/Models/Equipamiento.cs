@@ -3,19 +3,17 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace HairApp.Models
 {
-    /// <summary>Equipamiento existente. "marca" es atributo de texto; sin fecha_adquisicion ni UnidadEquipamiento (D-05).</summary>
+    /// <summary>
+    /// Equipamiento concreto existente (unidad individual o conjunto de unidades equivalentes).
+    /// "marca" es atributo de texto; sin fecha_adquisicion ni UnidadEquipamiento (D-05).
+    /// Cuando dos unidades requieren identificación individual mediante nro_serie distinto, deben registrarse como filas separadas con cantidad = 1.
+    /// </summary>
     [Table("Equipamiento")]
     public class Equipamiento
     {
         [Key]
         [Column("id_equipamiento")]
         public int IdEquipamiento { get; set; }
-
-        [Column("id_tipoEquipamiento")]
-        public int IdTipoEquipamiento { get; set; }
-
-        [ForeignKey(nameof(IdTipoEquipamiento))]
-        public TipoEquipamiento? TipoEquipamiento { get; set; }
 
         [Column("nombre")]
         [MaxLength(150)]
@@ -35,5 +33,8 @@ namespace HairApp.Models
         [Column("estado")]
         [MaxLength(30)]
         public string Estado { get; set; } = string.Empty;
+
+        public ICollection<DetalleEquipamiento>? DetalleEquipamientos { get; set; }
+        public ICollection<ServicioEquipamiento>? ServicioEquipamientos { get; set; }
     }
 }

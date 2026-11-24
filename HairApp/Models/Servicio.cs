@@ -36,7 +36,7 @@ namespace HairApp.Models
         // Relaciones (N:M mediante tablas asociativas; todas anulables para no afectar el binding MVC)
         public ICollection<PeluqueroServicio>? PeluqueroServicios { get; set; }
         public ICollection<ServicioInsumo>? ServicioInsumo { get; set; }
-        public ICollection<ServicioTipoEquipamiento>? ServicioTipoEquipamientos { get; set; }
+        public ICollection<ServicioEquipamiento>? ServicioEquipamientos { get; set; }
         public ICollection<PromoServicio>? PromoServicios { get; set; }
         public ICollection<TurnoDetalles>? TurnoDetalles { get; set; }
         public ICollection<VentaDetalle>? VentaDetalles { get; set; }

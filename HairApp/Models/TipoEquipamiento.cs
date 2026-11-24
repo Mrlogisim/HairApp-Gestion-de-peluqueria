@@ -21,7 +21,6 @@ namespace HairApp.Models
         [MaxLength(30)]
         public string EstadoTipoEquipo { get; set; } = string.Empty;
 
-        public ICollection<Equipamiento>? Equipamientos { get; set; }
-        public ICollection<ServicioTipoEquipamiento>? ServicioTipoEquipamientos { get; set; }
+        public ICollection<DetalleEquipamiento>? DetalleEquipamientos { get; set; }
     }
 }

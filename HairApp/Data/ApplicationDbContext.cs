@@ -7,7 +7,7 @@ namespace HairApp.Data
 {
     /// <summary>
     /// Contexto único de la aplicación. Identity unificado: IdentityDbContext&lt;Usuario, Rol, int&gt; (decisión D-01).
-    /// Cubre las 29 entidades del modelo oficial 2026.
+    /// Cubre las 30 entidades del modelo oficial 2026.
     /// </summary>
     public class ApplicationDbContext : IdentityDbContext<Usuario, Rol, int>
     {
@@ -52,7 +52,8 @@ namespace HairApp.Data
         public DbSet<ServicioInsumo> ServicioInsumo { get; set; }
         public DbSet<TipoEquipamiento> TiposEquipamiento { get; set; }
         public DbSet<Equipamiento> Equipamientos { get; set; }
-        public DbSet<ServicioTipoEquipamiento> ServicioTipoEquipamientos { get; set; }
+        public DbSet<DetalleEquipamiento> DetallesEquipamiento { get; set; }
+        public DbSet<ServicioEquipamiento> ServicioEquipamientos { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -123,11 +124,30 @@ namespace HairApp.Data
                 b.HasOne(si => si.Servicio).WithMany(s => s.ServicioInsumo).HasForeignKey(si => si.Id_Servicio);
             });
 
-            modelBuilder.Entity<ServicioTipoEquipamiento>(b =>
+            modelBuilder.Entity<DetalleEquipamiento>(b =>
             {
-                b.HasKey(x => new { x.IdServicio, x.IdTipoEquipamiento });
-                b.HasOne(x => x.Servicio).WithMany(s => s.ServicioTipoEquipamientos).HasForeignKey(x => x.IdServicio);
-                b.HasOne(x => x.TipoEquipamiento).WithMany(t => t.ServicioTipoEquipamientos).HasForeignKey(x => x.IdTipoEquipamiento);
+                b.HasKey(x => new { x.IdTipoEquipamiento, x.IdEquipamiento });
+                b.HasOne(x => x.TipoEquipamiento)
+                    .WithMany(t => t.DetalleEquipamientos)
+                    .HasForeignKey(x => x.IdTipoEquipamiento)
+                    .OnDelete(DeleteBehavior.Cascade);
+                b.HasOne(x => x.Equipamiento)
+                    .WithMany(e => e.DetalleEquipamientos)
+                    .HasForeignKey(x => x.IdEquipamiento)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<ServicioEquipamiento>(b =>
+            {
+                b.HasKey(x => new { x.IdServicio, x.IdEquipamiento });
+                b.HasOne(x => x.Servicio)
+                    .WithMany(s => s.ServicioEquipamientos)
+                    .HasForeignKey(x => x.IdServicio)
+                    .OnDelete(DeleteBehavior.Restrict);
+                b.HasOne(x => x.Equipamiento)
+                    .WithMany(e => e.ServicioEquipamientos)
+                    .HasForeignKey(x => x.IdEquipamiento)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<PromoServicio>(b =>
@@ -161,6 +181,14 @@ namespace HairApp.Data
                          .Where(e => !conCascada.Contains(e.ClrType))
                          .SelectMany(e => e.GetForeignKeys()))
             {
+                // Preservar cascada controlada en DetalleEquipamiento -> TipoEquipamiento
+                // para desvincular asociaciones al eliminar una clasificación sin borrar Equipamiento.
+                if (fk.DeclaringEntityType.ClrType == typeof(DetalleEquipamiento)
+                    && fk.PrincipalEntityType.ClrType == typeof(TipoEquipamiento))
+                {
+                    continue;
+                }
+
                 fk.DeleteBehavior = DeleteBehavior.Restrict;
             }
         }
