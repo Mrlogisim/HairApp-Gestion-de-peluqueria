@@ -1,5 +1,7 @@
 @{
+    var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Insumos";
     var accionActual = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+    var esInsumos = controllerActual == "Insumos";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -7,7 +9,7 @@
         <h2 class="fw-bold text-primary mb-0">
             <i class="bi bi-box-seam me-2"></i>Gestión de Inventario
         </h2>
-        <small class="text-muted">Control jerárquico: Catálogo de productos (TipoInsumo) → Lotes y Compras → Envases físicos → Movimientos</small>
+        <small class="text-muted">Control jerárquico: Insumos (Catálogo → Lotes → Envases → Movimientos) y Equipamientos por clasificación</small>
     </div>
 </div>
 
@@ -28,33 +30,43 @@
 
 <ul class="nav nav-tabs mb-4">
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Existencias" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Existencias">
+        <a class="nav-link @(esInsumos && accionActual == "Existencias" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Existencias">
             <i class="bi bi-clipboard-data me-1"></i>Existencias
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Index" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Index">
+        <a class="nav-link @(esInsumos && accionActual == "Index" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Index">
             <i class="bi bi-tags me-1"></i>Tipos de Insumo
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Compras" || accionActual == "DetalleCompra" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Compras">
+        <a class="nav-link @(esInsumos && (accionActual == "Compras" || accionActual == "DetalleCompra") ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Compras">
             <i class="bi bi-receipt me-1"></i>Compras
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Lotes" || accionActual == "DetalleLote" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Lotes">
+        <a class="nav-link @(esInsumos && (accionActual == "Lotes" || accionActual == "DetalleLote") ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Lotes">
             <i class="bi bi-boxes me-1"></i>Lotes
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Unidades" || accionActual == "DetalleInsumo" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Unidades">
+        <a class="nav-link @(esInsumos && (accionActual == "Unidades" || accionActual == "DetalleInsumo") ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Unidades">
             <i class="bi bi-droplet-half me-1"></i>Insumos Físicos
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link @(accionActual == "Movimientos" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Movimientos">
+        <a class="nav-link @(esInsumos && accionActual == "Movimientos" ? "active fw-semibold" : "")" asp-controller="Insumos" asp-action="Movimientos">
             <i class="bi bi-arrow-left-right me-1"></i>Movimientos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(controllerActual == "Equipamientos" ? "active fw-semibold" : "")" asp-controller="Equipamientos" asp-action="Index">
+            <i class="bi bi-tools me-1"></i>Equipamientos
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(controllerActual == "TiposEquipamiento" ? "active fw-semibold" : "")" asp-controller="TiposEquipamiento" asp-action="Index">
+            <i class="bi bi-collection me-1"></i>Tipos de Equipamiento
         </a>
     </li>
 </ul>

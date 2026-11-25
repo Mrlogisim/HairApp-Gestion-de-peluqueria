@@ -1,0 +1,468 @@
+@model HairApp.Models.ViewModels.EquipamientoListadoVm
+
+@{
+    ViewData["Title"] = "Equipamientos - Inventario";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var inicio = Model.TotalCount == 0 ? 0 : ((Model.Filtro.Pagina - 1) * Model.Filtro.CantidadPorPagina) + 1;
+    var fin = Math.Min(Model.Filtro.Pagina * Model.Filtro.CantidadPorPagina, Model.TotalCount);
+    var categoriasActivas = ViewBag.CategoriasActivas as List<HairApp.Models.ViewModels.CategoriaResumenVm>
+        ?? new List<HairApp.Models.ViewModels.CategoriaResumenVm>();
+    var todasCategorias = ViewBag.TodasCategorias as List<HairApp.Models.ViewModels.CategoriaResumenVm>
+        ?? new List<HairApp.Models.ViewModels.CategoriaResumenVm>();
+}
+
+<div class="container-fluid mt-2">
+    <partial name="~/Views/Insumos/_InventarioNav.cshtml" />
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                Activos: @Model.TotalActivos
+            </span>
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+                En mantenimiento: @Model.TotalEnMantenimiento
+            </span>
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2">
+                Inactivos / Eliminados: @Model.TotalInactivos
+            </span>
+        </div>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCrearEquipamiento">
+            <i class="bi bi-plus-circle me-1"></i>Nuevo Equipamiento
+        </button>
+    </div>
+
+    <form method="get" asp-action="Index" class="card card-body shadow-sm mb-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Buscar (ID, nombre, marca o serie)</label>
+                <input type="text" name="search" class="form-control" value="@Model.Filtro.Search"
+                       placeholder="Ej: Sillón, Plancha, SEC-001..." />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Marca</label>
+                <select name="marca" class="form-select">
+                    <option value="">Todas</option>
+                    @foreach (var m in Model.MarcasDisponibles)
+                    {
+                        <option value="@m" selected="@(Model.Filtro.Marca == m)">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Categoría</label>
+                <select id="filtro-categoria" name="idTipoEquipamiento" class="form-select">
+                    <option value="">Todas</option>
+                    @foreach (var cat in Model.CategoriasDisponibles)
+                    {
+                        <option value="@cat.IdTipoEquipamiento" selected="@(Model.Filtro.IdTipoEquipamiento == cat.IdTipoEquipamiento)">
+                            @cat.Nombre @(cat.EstadoTipoEquipo != HairApp.Models.EstadosRegistro.Activo ? $"({cat.EstadoTipoEquipo})" : "")
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Estado</label>
+                <select name="estado" class="form-select">
+                    <option value="Activo" selected="@(Model.Filtro.Estado == "Activo")">Activos</option>
+                    <option value="En mantenimiento" selected="@(Model.Filtro.Estado == "En mantenimiento")">En mantenimiento</option>
+                    <option value="Inactivo" selected="@(Model.Filtro.Estado == "Inactivo")">Inactivos</option>
+                    <option value="Eliminado" selected="@(Model.Filtro.Estado == "Eliminado")">Eliminados</option>
+                    <option value="Todos" selected="@(Model.Filtro.Estado == "Todos")">Todos</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filtrar
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar filtros">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+            <div class="col-12 mt-2">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="filtro-sin-categoria"
+                           name="soloSinCategoria" value="true" checked="@Model.Filtro.SoloSinCategoria" />
+                    <label class="form-check-label small" for="filtro-sin-categoria">
+                        Mostrar únicamente equipamientos sin categorías asignadas
+                    </label>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Marca</th>
+                            <th>N° Serie</th>
+                            <th class="text-end">Cantidad</th>
+                            <th>Categorías</th>
+                            <th class="text-center">Servicios</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center" style="width: 210px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Items.Any())
+                        {
+                            foreach (var item in Model.Items)
+                            {
+                                var esDesactivado = HairApp.Models.EstadosEquipamiento.EsEstadoDesactivacion(item.Estado);
+                                <tr>
+                                    <td class="text-muted">#@item.IdEquipamiento</td>
+                                    <td class="fw-semibold">@item.Nombre</td>
+                                    <td>@(string.IsNullOrWhiteSpace(item.Marca) ? "-" : item.Marca)</td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(item.NroSerie))
+                                        {
+                                            <code>@item.NroSerie</code>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td class="text-end fw-semibold">@item.Cantidad</td>
+                                    <td>
+                                        @if (item.Categorias.Any())
+                                        {
+                                            foreach (var cat in item.Categorias)
+                                            {
+                                                <span class="badge bg-info-subtle text-info border border-info-subtle me-1 mb-1">
+                                                    @cat.Nombre
+                                                </span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Sin categorías</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-light text-dark border">@item.CantidadServiciosAsociados</span>
+                                        @if (item.TieneTurnosAsociados)
+                                        {
+                                            <span class="badge bg-warning text-dark" title="Asociado a servicios con turnos registrados">
+                                                <i class="bi bi-calendar-check"></i> Turnos
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (item.Estado == HairApp.Models.EstadosEquipamiento.Activo)
+                                        {
+                                            <span class="badge bg-success">Activo</span>
+                                        }
+                                        else if (item.Estado == HairApp.Models.EstadosEquipamiento.EnMantenimiento)
+                                        {
+                                            <span class="badge bg-warning text-dark">En mantenimiento</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">@item.Estado</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a asp-action="Details" asp-route-id="@item.IdEquipamiento"
+                                               class="btn btn-outline-info" title="Ver detalles">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-outline-warning btn-editar-equipamiento"
+                                                    data-id="@item.IdEquipamiento" title="Modificar">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            @if (!esDesactivado)
+                                            {
+                                                <button type="button" class="btn btn-outline-secondary btn-accion-equipamiento"
+                                                        data-id="@item.IdEquipamiento"
+                                                        data-accion="Desactivar"
+                                                        title="Desactivar">
+                                                    <i class="bi bi-slash-circle"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Reactivar" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.IdEquipamiento" />
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Reactivar">
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                            <button type="button" class="btn btn-outline-danger btn-accion-equipamiento"
+                                                    data-id="@item.IdEquipamiento"
+                                                    data-accion="Eliminar"
+                                                    title="Eliminar">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center text-muted py-4">
+                                    <i class="bi bi-tools fs-3 d-block mb-2"></i>
+                                    No se encontraron equipamientos con los filtros actuales.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center py-2 flex-wrap">
+                <small class="text-muted">Mostrando <strong>@inicio</strong> a <strong>@fin</strong> de <strong>@Model.TotalCount</strong> equipamientos</small>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Filtro.Pagina <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-pagina="@(Model.Filtro.Pagina - 1)"
+                               asp-route-search="@Model.Filtro.Search"
+                               asp-route-marca="@Model.Filtro.Marca"
+                               asp-route-idTipoEquipamiento="@Model.Filtro.IdTipoEquipamiento"
+                               asp-route-soloSinCategoria="@Model.Filtro.SoloSinCategoria"
+                               asp-route-estado="@Model.Filtro.Estado">Anterior</a>
+                        </li>
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(Model.Filtro.Pagina == i ? "active" : "")">
+                                <a class="page-link" asp-action="Index"
+                                   asp-route-pagina="@i"
+                                   asp-route-search="@Model.Filtro.Search"
+                                   asp-route-marca="@Model.Filtro.Marca"
+                                   asp-route-idTipoEquipamiento="@Model.Filtro.IdTipoEquipamiento"
+                                   asp-route-soloSinCategoria="@Model.Filtro.SoloSinCategoria"
+                                   asp-route-estado="@Model.Filtro.Estado">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Filtro.Pagina >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-pagina="@(Model.Filtro.Pagina + 1)"
+                               asp-route-search="@Model.Filtro.Search"
+                               asp-route-marca="@Model.Filtro.Marca"
+                               asp-route-idTipoEquipamiento="@Model.Filtro.IdTipoEquipamiento"
+                               asp-route-soloSinCategoria="@Model.Filtro.SoloSinCategoria"
+                               asp-route-estado="@Model.Filtro.Estado">Siguiente</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Crear Equipamiento -->
+<div class="modal fade" id="modalCrearEquipamiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Nuevo Equipamiento</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-crear-equipamiento" asp-action="Crear" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre *</label>
+                            <input name="Nombre" class="form-control" maxlength="150" required
+                                   placeholder="Ej: Sillón hidráulico, Plancha de pelo..." />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Marca</label>
+                            <input name="Marca" class="form-control" maxlength="100" placeholder="Opcional" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Número de Serie</label>
+                            <input id="crear-eq-serie" name="NroSerie" class="form-control" maxlength="100"
+                                   placeholder="Opcional (equipo individual)" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Cantidad *</label>
+                            <input id="crear-eq-cantidad" name="Cantidad" type="number" min="1" value="1" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado *</label>
+                            <select name="Estado" class="form-select">
+                                <option value="Activo" selected>Activo</option>
+                                <option value="En mantenimiento">En mantenimiento</option>
+                                <option value="Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="crear-eq-serial-alerta" class="alert alert-info py-2 small mt-3 d-none">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Cuando se especifica un número de serie, la cantidad debe ser exactamente <strong>1</strong>.
+                    </div>
+
+                    <hr />
+                    <label class="form-label fw-semibold">Categorías / Tipos de Equipamiento (opcional)</label>
+                    @if (categoriasActivas.Any())
+                    {
+                        <div class="border rounded p-2" style="max-height: 180px; overflow-y: auto;">
+                            <div class="row g-1">
+                                @foreach (var cat in categoriasActivas)
+                                {
+                                    <div class="col-md-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox"
+                                                   name="TiposEquipamientoIds" value="@cat.IdTipoEquipamiento"
+                                                   id="crear-cat-@cat.IdTipoEquipamiento" />
+                                            <label class="form-check-label" for="crear-cat-@cat.IdTipoEquipamiento">
+                                                @cat.Nombre
+                                            </label>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-light border small mb-0">
+                            No hay categorías activas registradas actualmente. Puede guardar el equipamiento sin categorías y clasificarlo más adelante.
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle me-1"></i>Guardar Equipamiento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Editar Equipamiento -->
+<div class="modal fade" id="modalEditarEquipamiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Modificar Equipamiento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-editar-equipamiento" asp-action="Editar" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="edit-eq-id" name="IdEquipamiento" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre *</label>
+                            <input id="edit-eq-nombre" name="Nombre" class="form-control" maxlength="150" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Marca</label>
+                            <input id="edit-eq-marca" name="Marca" class="form-control" maxlength="100" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Número de Serie</label>
+                            <input id="edit-eq-serie" name="NroSerie" class="form-control" maxlength="100" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Cantidad *</label>
+                            <input id="edit-eq-cantidad" name="Cantidad" type="number" min="1" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado *</label>
+                            <select id="edit-eq-estado" name="Estado" class="form-select">
+                                <option value="Activo">Activo</option>
+                                <option value="En mantenimiento">En mantenimiento</option>
+                                <option value="Inactivo">Inactivo</option>
+                                <option value="Eliminado">Eliminado</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="edit-eq-serial-alerta" class="alert alert-info py-2 small mt-3 d-none">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Cuando se especifica un número de serie, la cantidad debe ser exactamente <strong>1</strong>.
+                    </div>
+                    <div id="edit-eq-turnos-alerta" class="alert alert-warning py-2 small mt-2 d-none">
+                        <i class="bi bi-calendar-check me-1"></i>
+                        Este equipamiento está asociado a servicios con turnos registrados: no puede cambiar a estado Inactivo ni Eliminado.
+                    </div>
+
+                    <hr />
+                    <label class="form-label fw-semibold">Categorías / Tipos de Equipamiento (opcional)</label>
+                    @if (todasCategorias.Any())
+                    {
+                        <div class="border rounded p-2" style="max-height: 180px; overflow-y: auto;">
+                            <div class="row g-1">
+                                @foreach (var cat in todasCategorias)
+                                {
+                                    <div class="col-md-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input edit-eq-cat-check" type="checkbox"
+                                                   name="TiposEquipamientoIds" value="@cat.IdTipoEquipamiento"
+                                                   id="edit-cat-@cat.IdTipoEquipamiento" />
+                                            <label class="form-check-label" for="edit-cat-@cat.IdTipoEquipamiento">
+                                                @cat.Nombre
+                                                @if (cat.EstadoTipoEquipo != HairApp.Models.EstadosRegistro.Activo)
+                                                {
+                                                    <span class="badge bg-secondary ms-1">@cat.EstadoTipoEquipo</span>
+                                                }
+                                            </label>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted small mb-0">No hay categorías registradas en el catálogo.</p>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-check-circle me-1"></i>Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmar Desactivación / Eliminación -->
+<div class="modal fade" id="modalConfirmarEquipamiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="conf-eq-titulo">Confirmar Operación</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-confirmar-equipamiento" method="post">
+                <div class="modal-body">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="conf-eq-id" name="id" />
+                    <p class="mb-2">Equipamiento: <strong id="conf-eq-nombre">-</strong></p>
+                    <div id="conf-eq-mensaje" class="alert alert-info mb-0">Verificando relaciones...</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="conf-eq-submit" class="btn btn-danger" disabled>Confirmar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/equipamientos.js" asp-append-version="true"></script>
+}

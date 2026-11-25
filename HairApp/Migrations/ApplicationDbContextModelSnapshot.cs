@@ -997,10 +997,6 @@ namespace HairApp.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("IdVentaDetalle"));
 
-                    b.Property<int>("Cantidad")
-                        .HasColumnType("integer")
-                        .HasColumnName("cantidad");
-
                     b.Property<int>("IdServicio")
                         .HasColumnType("integer")
                         .HasColumnName("id_servicio");
@@ -1009,15 +1005,10 @@ namespace HairApp.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id_venta_turno");
 
-                    b.Property<decimal>("PrecioUnitario")
+                    b.Property<decimal>("PrecioServicio")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
-                        .HasColumnName("precio_unitario");
-
-                    b.Property<decimal>("Subtotal")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("numeric(14,2)")
-                        .HasColumnName("subtotal");
+                        .HasColumnName("precio_servicio");
 
                     b.HasKey("IdVentaDetalle");
 

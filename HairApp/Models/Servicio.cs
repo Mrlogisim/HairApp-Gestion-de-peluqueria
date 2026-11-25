@@ -15,7 +15,7 @@ namespace HairApp.Models
         public string Nombre { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El precio es obligatorio.")]
-        [Range(0, double.MaxValue, ErrorMessage = "El precio debe ser un valor positivo.")]
+        [Range(typeof(decimal), "0.01", "999999999999", ErrorMessage = "El precio debe ser estrictamente mayor a 0.")]
         [Precision(14, 2)]
         public decimal Precio { get; set; }
 

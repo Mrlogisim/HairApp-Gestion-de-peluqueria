@@ -37,4 +37,80 @@ namespace HairApp.Models
         public const string Exito = "Exito";
         public const string Error = "Error";
     }
+
+    public static class EstadosEquipamiento
+    {
+        public const string Activo = "Activo";
+        public const string EnMantenimiento = "En mantenimiento";
+        public const string Inactivo = "Inactivo";
+        public const string Eliminado = "Eliminado";
+
+        public static readonly string[] Todos = [Activo, EnMantenimiento, Inactivo, Eliminado];
+        public static readonly string[] PermitidosEnAlta = [Activo, EnMantenimiento, Inactivo];
+        public static readonly string[] PermitidosEnEdicion = [Activo, EnMantenimiento, Inactivo, Eliminado];
+
+        public static bool EsEstadoDesactivacion(string? estado)
+        {
+            if (string.IsNullOrWhiteSpace(estado))
+                return false;
+
+            var trimmed = estado.Trim();
+            return string.Equals(trimmed, Inactivo, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, Eliminado, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "Suspendido", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string? Normalizar(string? estado)
+        {
+            if (string.IsNullOrWhiteSpace(estado))
+                return null;
+
+            var trimmed = estado.Trim();
+            foreach (var permitido in Todos)
+            {
+                if (string.Equals(trimmed, permitido, StringComparison.OrdinalIgnoreCase))
+                    return permitido;
+            }
+            return null;
+        }
+    }
+
+    public static class TiposDescuentoPromocion
+    {
+        public const string Porcentual = "Porcentual";
+        public const string MontoFijo = "MontoFijo";
+
+        public static readonly string[] Todos = [Porcentual, MontoFijo];
+
+        public static string? Normalizar(string? tipo)
+        {
+            if (string.IsNullOrWhiteSpace(tipo))
+                return null;
+
+            var t = tipo.Trim();
+            if (string.Equals(t, Porcentual, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Porcentaje", StringComparison.OrdinalIgnoreCase))
+            {
+                return Porcentual;
+            }
+
+            if (string.Equals(t, MontoFijo, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Monto fijo", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Importe fijo", StringComparison.OrdinalIgnoreCase))
+            {
+                return MontoFijo;
+            }
+
+            return null;
+        }
+    }
+
+    public static class EstadosClientePromocion
+    {
+        public const string Disponible = "Disponible";
+        public const string Reservada = "Reservada";
+        public const string Utilizada = "Utilizada";
+        public const string Vencida = "Vencida";
+        public const string Cancelada = "Cancelada";
+    }
 }

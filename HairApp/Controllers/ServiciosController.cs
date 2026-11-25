@@ -1,7 +1,9 @@
 using HairApp.Data;
 using HairApp.Models;
+using HairApp.Models.ViewModels;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -16,42 +18,72 @@ namespace HairApp.Controllers
     {
         private readonly ServicioService _servicioService;
         private readonly TipoInsumoService _tipoInsumoService;
+        private readonly EquipamientoService _equipamientoService;
+        private readonly UserManager<Usuario>? _userManager;
 
         // NOTA: VER SI QUITAR ESTO O NO
         private readonly ApplicationDbContext _context;
 
-        public ServiciosController(ServicioService servicioService, TipoInsumoService tipoInsumoService, ApplicationDbContext context)
+        public ServiciosController(
+            ServicioService servicioService,
+            TipoInsumoService tipoInsumoService,
+            EquipamientoService equipamientoService,
+            ApplicationDbContext context,
+            UserManager<Usuario>? userManager = null)
         {
             _servicioService = servicioService;
             _tipoInsumoService = tipoInsumoService;
+            _equipamientoService = equipamientoService;
             _context = context;
+            _userManager = userManager;
         }
 
-        // GET: Servicios (ACTUALIZADO con paginación)
-        public async Task<IActionResult> Index(string search, int pagina = 1, int cantidadPorPagina = 10)
+        private int? ObtenerUsuarioIdActual()
+        {
+            if (_userManager == null) return null;
+            var raw = _userManager.GetUserId(User);
+            return int.TryParse(raw, out var id) && id > 0 ? id : null;
+        }
+
+        private string PrimerErrorModelState(string fallback) =>
+            ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? fallback;
+
+        // GET: Servicios (ACTUALIZADO con paginación y filtro por estado)
+        public async Task<IActionResult> Index(
+            string? search = null,
+            string? estado = null,
+            int pagina = 1,
+            int cantidadPorPagina = 10)
         {
             try
             {
-                // Obtener datos paginados
+                var estadoActual = string.IsNullOrWhiteSpace(estado) ? EstadosRegistro.Activo : estado.Trim();
                 var (servicios, totalCount, totalPages) = await _servicioService.ObtenerPaginadosAsync(
-                    pagina, cantidadPorPagina, search);
+                    pagina, cantidadPorPagina, search, estadoActual);
+                var (totalActivos, totalInactivos) = await _servicioService.ObtenerConteosEstadoAsync();
 
-                // Pasar datos a la vista
-                ViewBag.PaginaActual = pagina;
+                var paginaValidada = pagina < 1 ? 1 : (pagina > totalPages && totalPages > 0 ? totalPages : pagina);
+
+                ViewBag.PaginaActual = paginaValidada;
                 ViewBag.TotalPaginas = totalPages;
                 ViewBag.TotalRegistros = totalCount;
                 ViewBag.CantidadPorPagina = cantidadPorPagina;
                 ViewBag.Search = search;
+                ViewBag.Estado = estadoActual;
+                ViewBag.TotalActivos = totalActivos;
+                ViewBag.TotalInactivos = totalInactivos;
 
-                // Calcular rangos para mostrar
-                ViewBag.RegistroInicio = totalCount == 0 ? 0 : ((pagina - 1) * cantidadPorPagina) + 1;
-                ViewBag.RegistroFin = Math.Min(pagina * cantidadPorPagina, totalCount);
+                ViewBag.RegistroInicio = totalCount == 0 ? 0 : ((paginaValidada - 1) * cantidadPorPagina) + 1;
+                ViewBag.RegistroFin = Math.Min(paginaValidada * cantidadPorPagina, totalCount);
 
                 return View(servicios);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                TempData["Error"] = "Error al cargar los servicios: " + ex.Message;
+                TempData["Error"] = "No se pudieron cargar los servicios.";
                 return View(new List<Servicio>());
             }
         }
@@ -78,36 +110,31 @@ namespace HairApp.Controllers
         // POST: Servicios/Crear
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Crear(Servicio servicio, List<int> insumosSeleccionados)
+        public async Task<IActionResult> Crear(
+            Servicio servicio,
+            List<int>? insumosSeleccionados,
+            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null)
         {
             try
             {
                 if (!ModelState.IsValid)
                 {
-                    TempData["Error"] = "Verifique los datos ingresados.";
+                    TempData["Error"] = PrimerErrorModelState("Verifique los datos ingresados.");
                     return RedirectToAction(nameof(Index));
                 }
 
-                // Validar nombre único
-                if (await _servicioService.ExisteNombreAsync(servicio.Nombre))
-                {
-                    TempData["Error"] = $"Ya existe un servicio con el nombre '{servicio.Nombre}'";
-                    return RedirectToAction(nameof(Index));
-                }
+                var res = await _servicioService.CrearConAsociacionesAsync(
+                    servicio,
+                    insumosSeleccionados,
+                    equipamientosSeleccionados,
+                    ObtenerUsuarioIdActual());
 
-                // 1. Crear el servicio
-                await _servicioService.CrearAsync(servicio);
-
-                // 2. Asociar insumos
-                if (insumosSeleccionados != null && insumosSeleccionados.Count > 0)
-                    await _servicioService.AgregarInsumosAsync(servicio.Id_servicio, insumosSeleccionados);
-
-                TempData["Success"] = "Servicio creado correctamente";
+                TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                TempData["Error"] = "Error al crear el servicio: " + ex.Message;
+                TempData["Error"] = "No se pudo crear el servicio. Verifique los datos e intente nuevamente.";
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -116,7 +143,11 @@ namespace HairApp.Controllers
         // POST: Servicios/Editar
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Editar(int Id_servicio, Servicio servicio, List<int> insumosSeleccionados)
+        public async Task<IActionResult> Editar(
+            int Id_servicio,
+            Servicio servicio,
+            List<int>? insumosSeleccionados,
+            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null)
         {
             if (Id_servicio != servicio.Id_servicio)
             {
@@ -128,53 +159,58 @@ namespace HairApp.Controllers
             {
                 if (!ModelState.IsValid)
                 {
-                    TempData["Error"] = "Datos inválidos. Corrija e intente nuevamente.";
+                    TempData["Error"] = PrimerErrorModelState("Datos inválidos. Corrija e intente nuevamente.");
                     return RedirectToAction(nameof(Index));
                 }
 
-                if (await _servicioService.ExisteNombreAsync(servicio.Nombre, servicio.Id_servicio))
-                {
-                    TempData["Error"] = "Ya existe otro servicio con este nombre.";
-                    return RedirectToAction(nameof(Index));
-                }
+                var res = await _servicioService.ActualizarConAsociacionesAsync(
+                    servicio,
+                    insumosSeleccionados,
+                    equipamientosSeleccionados,
+                    ObtenerUsuarioIdActual());
 
-                await _servicioService.ActualizarAsync(servicio);
-
-                // Actualizar insumos asociados
-                await _servicioService.ActualizarInsumosAsync(servicio.Id_servicio, insumosSeleccionados ?? new List<int>());
-
-                TempData["Success"] = "Servicio actualizado correctamente";
+                TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                TempData["Error"] = "Error al actualizar el servicio: " + ex.Message;
+                TempData["Error"] = "No se pudo actualizar el servicio. Verifique los datos e intente nuevamente.";
                 return RedirectToAction(nameof(Index));
             }
         }
 
 
-        // POST: Servicios/Eliminar
+        // POST: Servicios/Eliminar (baja lógica controlada)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Eliminar(int id)
         {
             try
             {
-                var servicio = await _servicioService.ObtenerPorIdAsync(id);
-                if (servicio == null)
-                {
-                    TempData["Error"] = "Servicio no encontrado";
-                    return RedirectToAction(nameof(Index));
-                }
-
-                await _servicioService.EliminarAsync(id);
-                TempData["Success"] = "Servicio eliminado exitosamente";
+                var res = await _servicioService.DesactivarAsync(id, ObtenerUsuarioIdActual());
+                TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                TempData["Error"] = "Error al eliminar el servicio: " + ex.Message;
+                TempData["Error"] = "No se pudo dar de baja el servicio.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reactivar(int id)
+        {
+            try
+            {
+                var res = await _servicioService.ReactivarAsync(id, ObtenerUsuarioIdActual());
+                TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "No se pudo reactivar el servicio.";
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -204,6 +240,88 @@ namespace HairApp.Controllers
                 id = t.IdTipoInsumo,
                 nombre = string.IsNullOrWhiteSpace(t.Marca) ? t.Nombre : $"{t.Nombre} ({t.Marca})"
             }));
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> ObtenerEquipamientosDisponibles(int? servicioId = null)
+        {
+            var equipamientos = await _equipamientoService.ObtenerActivosParaServiciosAsync(servicioId);
+            return Json(equipamientos.Select(e => new
+            {
+                id = e.IdEquipamiento,
+                nombre = e.Nombre,
+                marca = e.Marca,
+                nroSerie = e.NroSerie,
+                cantidad = e.Cantidad,
+                estado = e.Estado
+            }));
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> ObtenerEquipamientosDeServicio(int id)
+        {
+            if (id <= 0 || !await _servicioService.ExisteAsync(id))
+                return Json(Array.Empty<object>());
+
+            var lista = await _servicioService.ObtenerEquipamientosDeServicioAsync(id);
+            return Json(lista.Select(e => new
+            {
+                idEquipamiento = e.IdEquipamiento,
+                nombre = e.Nombre,
+                marca = e.Marca,
+                nroSerie = e.NroSerie,
+                estado = e.Estado,
+                cantidadRequerida = e.CantidadRequerida
+            }));
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> ObtenerDetalleAsociaciones(int id)
+        {
+            if (id <= 0 || !await _servicioService.ExisteAsync(id))
+            {
+                return Json(new
+                {
+                    insumos = Array.Empty<object>(),
+                    equipamientos = Array.Empty<object>(),
+                    promociones = Array.Empty<object>()
+                });
+            }
+
+            var insumos = await _servicioService.ObtenerInsumosDetalleDeServicioAsync(id);
+            var equipamientos = await _servicioService.ObtenerEquipamientosDeServicioAsync(id);
+            var promociones = await _servicioService.ObtenerPromocionesDeServicioAsync(id);
+
+            return Json(new
+            {
+                insumos = insumos.Select(i => new
+                {
+                    idTipoInsumo = i.IdTipoInsumo,
+                    nombre = i.Nombre,
+                    marca = i.Marca,
+                    unidadMedida = i.UnidadMedida
+                }),
+                equipamientos = equipamientos.Select(e => new
+                {
+                    idEquipamiento = e.IdEquipamiento,
+                    nombre = e.Nombre,
+                    marca = e.Marca,
+                    nroSerie = e.NroSerie,
+                    estado = e.Estado,
+                    cantidadRequerida = e.CantidadRequerida
+                }),
+                promociones = promociones.Select(p => new
+                {
+                    idPromocion = p.IdPromocion,
+                    nombre = p.Nombre,
+                    tipoDescuento = p.TipoDescuento,
+                    valor = p.Valor,
+                    fechaInicio = p.FechaInicio.ToString("dd/MM/yyyy"),
+                    fechaFin = p.FechaFin.ToString("dd/MM/yyyy"),
+                    estado = p.Estado,
+                    cantidadServiciosCombo = p.CantidadServiciosCombo
+                })
+            });
         }
 
 

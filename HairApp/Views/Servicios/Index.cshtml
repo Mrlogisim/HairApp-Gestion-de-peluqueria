@@ -1,8 +1,11 @@
-﻿@model IEnumerable<HairApp.Models.Servicio>
+﻿@using HairApp.Models
+@using System.Globalization
+@model IEnumerable<HairApp.Models.Servicio>
 
 @{
     ViewData["Title"] = "Servicios";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var estadoActual = ViewBag.Estado as string ?? EstadosRegistro.Activo;
 }
 
 @if (TempData["Success"] != null)
@@ -21,31 +24,51 @@
 }
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="fw-bold text-primary">
-            <i class="bi bi-scissors me-2"></i>Gestión de Servicios
-        </h2>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">
+                <i class="bi bi-scissors me-2"></i>Gestión de Servicios
+            </h2>
+            <div class="d-flex gap-2 small">
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    Activos: @(ViewBag.TotalActivos ?? 0)
+                </span>
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                    Inactivos: @(ViewBag.TotalInactivos ?? 0)
+                </span>
+            </div>
+        </div>
         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCrear">
             <i class="bi bi-plus-circle me-1"></i>Nuevo Servicio
         </button>
     </div>
 
 
-    @* BARRA DE BUSQUEDA DE SERVICIOS CON POSIBILIDAD DE FILTRO POR NOMBRE, LETRA O PALABRA *@
+    @* BARRA DE BUSQUEDA Y FILTRO DE ESTADO *@
     <form method="get" asp-action="Index" class="mb-3">
-        <div class="input-group">
-            <input type="hidden" name="cantidadPorPagina" value="@ViewBag.CantidadPorPagina" />
-
-            <input type="text" name="search" class="form-control" placeholder="Buscar servicio por nombre o descripción..." value="@ViewBag.Search" />
-            <button type="submit" class="btn btn-outline-primary">
-                <i class="bi bi-search"></i> Buscar
-            </button>
-            @if (!string.IsNullOrEmpty(ViewBag.Search))
-            {
-                <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar búsqueda">
-                    <i class="bi bi-x-lg"></i>
-                </a>
-            }
+        <input type="hidden" name="cantidadPorPagina" value="@ViewBag.CantidadPorPagina" />
+        <div class="row g-2 align-items-center">
+            <div class="col-md-7">
+                <input type="text" name="search" class="form-control" placeholder="Buscar servicio por nombre o descripción..." value="@ViewBag.Search" />
+            </div>
+            <div class="col-md-3">
+                <select name="estado" class="form-select">
+                    <option value="@EstadosRegistro.Activo" selected="@(estadoActual == EstadosRegistro.Activo)">Activos</option>
+                    <option value="@EstadosRegistro.Inactivo" selected="@(estadoActual == EstadosRegistro.Inactivo)">Inactivos</option>
+                    <option value="Todos" selected="@(string.Equals(estadoActual, "Todos", StringComparison.OrdinalIgnoreCase))">Todos</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-search"></i> Filtrar
+                </button>
+                @if (!string.IsNullOrEmpty(ViewBag.Search) || estadoActual != EstadosRegistro.Activo)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
+            </div>
         </div>
     </form>
 
@@ -59,7 +82,8 @@
                             <th>@Html.DisplayNameFor(model => model.Descripcion)</th>
                             <th>@Html.DisplayNameFor(model => model.Precio)</th>
                             <th>@Html.DisplayNameFor(model => model.Duracion)</th>
-                            <th class="text-center" width="150">Acciones</th>
+                            <th>Estado</th>
+                            <th class="text-center" width="180">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -67,6 +91,8 @@
                         {
                             foreach (var item in Model)
                             {
+                                var precioInvariant = item.Precio.ToString("0.00", CultureInfo.InvariantCulture);
+                                var esActivo = item.Estado == EstadosRegistro.Activo;
                                 <tr>
                                     <td class="fw-bold">@item.Nombre</td>
                                     <td>
@@ -87,40 +113,60 @@
                                     <td>
                                         <span class="badge bg-info text-dark">@item.Duracion min</span>
                                     </td>
+                                    <td>
+                                        <span class="badge @(esActivo ? "bg-success" : "bg-secondary")">@item.Estado</span>
+                                    </td>
                                     <td class="text-center">
                                         <div class="btn-group btn-group-sm" role="group">
-                                            <button class="btn btn-outline-primary"
+                                            <button type="button"
+                                                    class="btn btn-outline-primary"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalDetalles"
                                                     data-id="@item.Id_servicio"
                                                     data-nombre="@item.Nombre"
                                                     data-descripcion="@item.Descripcion"
-                                                    data-precio="@item.Precio"
+                                                    data-precio="@precioInvariant"
                                                     data-duracion="@item.Duracion"
+                                                    data-estado="@item.Estado"
                                                     title="Ver detalles">
                                                 <i class="bi bi-eye"></i>
                                             </button>
 
-                                            <button class="btn btn-outline-warning"
+                                            <button type="button"
+                                                    class="btn btn-outline-warning"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalEditar"
                                                     data-id="@item.Id_servicio"
                                                     data-nombre="@item.Nombre"
                                                     data-descripcion="@item.Descripcion"
-                                                    data-precio="@item.Precio"
+                                                    data-precio="@precioInvariant"
                                                     data-duracion="@item.Duracion"
                                                     title="Editar servicio">
                                                 <i class="bi bi-pencil-square"></i>
                                             </button>
 
-                                            <button class="btn btn-outline-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalEliminar"
-                                                    data-id="@item.Id_servicio"
-                                                    data-nombre="@item.Nombre"
-                                                    title="Eliminar servicio">
-                                                <i class="bi bi-trash3"></i>
-                                            </button>
+                                            @if (esActivo)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-outline-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalEliminar"
+                                                        data-id="@item.Id_servicio"
+                                                        data-nombre="@item.Nombre"
+                                                        title="Desactivar servicio">
+                                                    <i class="bi bi-slash-circle"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Reactivar" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.Id_servicio" />
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Reactivar servicio">
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                                    </button>
+                                                </form>
+                                            }
                                         </div>
                                     </td>
                                 </tr>
@@ -129,7 +175,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-5">
+                                <td colspan="6" class="text-center text-muted py-5">
                                     <i class="bi bi-search display-4 d-block mb-3 opacity-50"></i>
                                     <h5>No se encontraron resultados</h5>
                                     <p>Intenta con otra búsqueda o agrega un nuevo servicio.</p>
@@ -159,6 +205,7 @@
                                asp-action="Index"
                                asp-route-pagina="@(ViewBag.PaginaActual - 1)"
                                asp-route-search="@ViewBag.Search"
+                               asp-route-estado="@estadoActual"
                                asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
                                 <i class="bi bi-chevron-left"></i> Anterior
                             </a>
@@ -171,6 +218,7 @@
                                    asp-action="Index"
                                    asp-route-pagina="@i"
                                    asp-route-search="@ViewBag.Search"
+                                   asp-route-estado="@estadoActual"
                                    asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
                                     @i
                                 </a>
@@ -182,6 +230,7 @@
                                asp-action="Index"
                                asp-route-pagina="@(ViewBag.PaginaActual + 1)"
                                asp-route-search="@ViewBag.Search"
+                               asp-route-estado="@estadoActual"
                                asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
                                 Siguiente <i class="bi bi-chevron-right"></i>
                             </a>
@@ -211,7 +260,7 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Nombre del Servicio *</label>
-                                <input type="text" name="Nombre" class="form-control" required
+                                <input type="text" name="Nombre" class="form-control" required maxlength="100"
                                        placeholder="Ej: Corte de Cabello, Coloración, etc." />
                                 <div class="form-text">El nombre debe ser único</div>
                             </div>
@@ -237,8 +286,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Descripción</label>
-                        <textarea name="Descripcion" class="form-control" rows="3"
+                        <label class="form-label">Descripción *</label>
+                        <textarea name="Descripcion" class="form-control" rows="3" required maxlength="500"
                                   placeholder="Descripción detallada del servicio..."></textarea>
                     </div>
 
@@ -248,6 +297,13 @@
 
                     <div id="lista-insumos-crear" class="border rounded p-2" style="max-height:200px; overflow-y:auto;">
                         <p class="text-muted">Cargando insumos...</p>
+                    </div>
+
+                    <hr />
+                    <h5>Equipamientos requeridos <small class="text-muted fw-normal">(opcional)</small></h5>
+
+                    <div id="lista-equipamientos-crear" class="border rounded p-2" style="max-height:220px; overflow-y:auto;">
+                        <p class="text-muted mb-0">Cargando equipamientos...</p>
                     </div>
 
                 </div>
@@ -304,8 +360,11 @@
                     </div>
                     <div class="col-md-6">
                         <div class="mb-3">
-                            <label class="form-label fw-bold">ID del Servicio</label>
-                            <p class="form-control-plaintext text-muted" id="detalle-id">-</p>
+                            <label class="form-label fw-bold">ID y Estado</label>
+                            <p class="form-control-plaintext text-muted mb-0">
+                                <span id="detalle-id">-</span>
+                                <span class="badge bg-success ms-2" id="detalle-estado">-</span>
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -318,6 +377,27 @@
                                 <span class="text-muted">Sin descripción disponible</span>
                             </p>
                         </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tipos de insumo asociados</label>
+                    <div id="detalle-insumos" class="border rounded p-2 bg-light">
+                        <span class="text-muted small">Cargando insumos asociados...</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Equipamientos requeridos</label>
+                    <div id="detalle-equipamientos" class="border rounded p-2 bg-light">
+                        <span class="text-muted small">Cargando equipamientos asociados...</span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Promociones asociadas</label>
+                    <div id="detalle-promociones" class="border rounded p-2 bg-light">
+                        <span class="text-muted small">Cargando promociones asociadas...</span>
                     </div>
                 </div>
             </div>
@@ -353,13 +433,13 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Nombre del Servicio *</label>
-                                <input type="text" id="edit-nombre" name="Nombre" class="form-control" required />
+                                <input type="text" id="edit-nombre" name="Nombre" class="form-control" required maxlength="100" />
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Precio ($) *</label>
-                                <input type="number" step="0.01" id="edit-precio" name="Precio" class="form-control" required />
+                                <input type="number" step="0.01" min="0.01" id="edit-precio" name="Precio" class="form-control" required />
                             </div>
                         </div>
                     </div>
@@ -368,13 +448,13 @@
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Duración (minutos) *</label>
-                                <input type="number" id="edit-duracion" name="Duracion" class="form-control" required />
+                                <input type="number" min="1" max="480" id="edit-duracion" name="Duracion" class="form-control" required />
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label class="form-label">Descripción</label>
-                                <textarea id="edit-descripcion" name="Descripcion" class="form-control" rows="3"></textarea>
+                                <label class="form-label">Descripción *</label>
+                                <textarea id="edit-descripcion" name="Descripcion" class="form-control" rows="3" required maxlength="500"></textarea>
                             </div>
                         </div>
                     </div>
@@ -384,6 +464,13 @@
 
                     <div id="lista-insumos-editar" class="border rounded p-2" style="max-height:200px; overflow-y:auto;">
                         <p class="text-muted">Cargando insumos...</p>
+                    </div>
+
+                    <hr />
+                    <h5>Equipamientos requeridos <small class="text-muted fw-normal">(opcional)</small></h5>
+
+                    <div id="lista-equipamientos-editar" class="border rounded p-2" style="max-height:220px; overflow-y:auto;">
+                        <p class="text-muted mb-0">Cargando equipamientos...</p>
                     </div>
 
                 </div>
@@ -402,13 +489,13 @@
 
 
 
-@* MODAL PARA ELIMINAR UN SERVICIO *@
+@* MODAL PARA DESACTIVAR UN SERVICIO *@
 <div class="modal fade" id="modalEliminar" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title" id="modalEliminarLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i>Confirmar Eliminación
+                    <i class="bi bi-exclamation-triangle me-2"></i>Confirmar Desactivación
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -417,12 +504,12 @@
                     @Html.AntiForgeryToken()
                     <input type="hidden" id="delete-id" name="id" />
                     <div class="text-center">
-                        <i class="bi bi-trash3 text-danger display-4 d-block mb-3"></i>
-                        <h6>¿Estás seguro de que deseas eliminar este servicio?</h6>
+                        <i class="bi bi-slash-circle text-danger display-4 d-block mb-3"></i>
+                        <h6>¿Deseas desactivar este servicio?</h6>
                         <p class="text-muted">Servicio: <strong id="delete-nombre"></strong></p>
-                        <p class="text-danger small">
+                        <p class="text-muted small">
                             <i class="bi bi-info-circle me-1"></i>
-                            Esta acción no se puede deshacer.
+                            Se realizará una baja lógica conservando el historial. Se bloqueará si el servicio tiene turnos activos o promociones vigentes.
                         </p>
                     </div>
                 </div>
@@ -431,7 +518,7 @@
                         <i class="bi bi-x-circle me-1"></i>Cancelar
                     </button>
                     <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash3 me-1"></i>Eliminar
+                        <i class="bi bi-slash-circle me-1"></i>Desactivar
                     </button>
                 </div>
             </form>
@@ -439,15 +526,7 @@
     </div>
 </div>
 
-    <!-- En Index.cshtml - Asegurar esto -->
-    @section Scripts {
-        <script src="~/js/servicios.js" asp-append-version="true"></script>
-
-        <!-- TEMPORAL: Agregar para debug -->
-        <script>
-            console.log('Scripts section cargado');
-            console.log('¿jQuery cargado?', typeof $ !== 'undefined');
-            console.log('¿Bootstrap cargado?', typeof bootstrap !== 'undefined');
-        </script>
-    }
+@section Scripts {
+    <script src="~/js/servicios.js" asp-append-version="true"></script>
+}
 

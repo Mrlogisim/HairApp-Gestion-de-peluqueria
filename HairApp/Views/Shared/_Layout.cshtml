@@ -43,23 +43,26 @@
                     <i class="bi bi-people"></i>Clientes
                 </a>
             </li>
+            @{
+                var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString();
+                var enInventario = controllerActual == "Insumos"
+                    || controllerActual == "Equipamientos"
+                    || controllerActual == "TiposEquipamiento";
+            }
+
             <li class="nav-item">
-                <a class="nav-link" asp-controller="Servicios" asp-action="Index">
+                <a class="nav-link @(controllerActual == "Servicios" ? "active" : "")" asp-controller="Servicios" asp-action="Index">
                     <i class="bi bi-scissors"></i>Servicios
                 </a>
             </li>
 
             <li class="nav-item">
-                <a class="nav-link" asp-controller="Promociones" asp-action="Index">
+                <a class="nav-link @(controllerActual == "Promociones" ? "active" : "")" asp-controller="Promociones" asp-action="Index">
                     <i class="bi bi-gift me-2"></i>Promociones
                 </a>
             </li>
-
-            @{
-                var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString();
-            }
             <li class="nav-item">
-                <a class="nav-link @(controllerActual == "Insumos" ? "active" : "")" asp-controller="Insumos" asp-action="Index">
+                <a class="nav-link @(enInventario ? "active" : "")" asp-controller="Insumos" asp-action="Index">
                     <i class="bi bi-box-seam"></i>Inventario
                 </a>
             </li>

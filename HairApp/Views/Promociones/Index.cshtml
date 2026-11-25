@@ -1,0 +1,608 @@
+@using HairApp.Models
+@using HairApp.Models.ViewModels
+@using System.Globalization
+@model PromocionListadoVm
+
+@{
+    ViewData["Title"] = "Promociones";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var filtro = Model.Filtro ?? new PromocionFiltroDto();
+    var serviciosActivos = ViewBag.ServiciosActivos as List<Servicio> ?? new List<Servicio>();
+    var hoyIso = DateTime.Today.ToString("yyyy-MM-dd");
+    var masTreintaIso = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd");
+    var inicioReg = Model.TotalCount == 0 ? 0 : ((filtro.Pagina - 1) * filtro.CantidadPorPagina) + 1;
+    var finReg = Math.Min(filtro.Pagina * filtro.CantidadPorPagina, Model.TotalCount);
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">
+                <i class="bi bi-gift me-2"></i>Gestión de Promociones
+            </h2>
+            <div class="d-flex gap-2 flex-wrap small">
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    Activas: @Model.TotalActivas
+                </span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                    Vigentes hoy: @Model.TotalVigentesHoy
+                </span>
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                    Inactivas: @Model.TotalInactivas
+                </span>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#modalSimular">
+                <i class="bi bi-calculator me-1"></i>Simular Aplicación
+            </button>
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCrearPromo">
+                <i class="bi bi-plus-circle me-1"></i>Nueva Promoción
+            </button>
+        </div>
+    </div>
+
+    @* Filtros y búsqueda *@
+    <form method="get" asp-action="Index" class="card shadow-sm mb-3">
+        <div class="card-body">
+            <input type="hidden" name="cantidadPorPagina" value="@filtro.CantidadPorPagina" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small text-muted mb-1">Buscar</label>
+                    <input type="text" name="search" class="form-control"
+                           placeholder="Nombre, descripción, ID o servicio..."
+                           value="@filtro.Search" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="@EstadosRegistro.Activo" selected="@(filtro.Estado == EstadosRegistro.Activo)">Activas</option>
+                        <option value="@EstadosRegistro.Inactivo" selected="@(filtro.Estado == EstadosRegistro.Inactivo)">Inactivas</option>
+                        <option value="Todos" selected="@(string.Equals(filtro.Estado, "Todos", StringComparison.OrdinalIgnoreCase))">Todas</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Tipo descuento</label>
+                    <select name="tipoDescuento" class="form-select">
+                        <option value="" selected="@(string.IsNullOrWhiteSpace(filtro.TipoDescuento))">Todos</option>
+                        <option value="@TiposDescuentoPromocion.Porcentual" selected="@(filtro.TipoDescuento == TiposDescuentoPromocion.Porcentual)">Porcentual (%)</option>
+                        <option value="@TiposDescuentoPromocion.MontoFijo" selected="@(filtro.TipoDescuento == TiposDescuentoPromocion.MontoFijo)">Monto Fijo ($)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="chkSoloVigentes" name="soloVigentes" value="true"
+                               @(filtro.SoloVigentes ? "checked" : "") />
+                        <label class="form-check-label small" for="chkSoloVigentes">
+                            Solo vigentes hoy
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-primary w-100">
+                        <i class="bi bi-search"></i> Filtrar
+                    </button>
+                    @if (!string.IsNullOrWhiteSpace(filtro.Search)
+                        || filtro.Estado != EstadosRegistro.Activo
+                        || !string.IsNullOrWhiteSpace(filtro.TipoDescuento)
+                        || filtro.SoloVigentes)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar filtros">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @* Tabla de promociones *@
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-primary">
+                        <tr>
+                            <th>Promoción</th>
+                            <th>Descuento</th>
+                            <th>Vigencia</th>
+                            <th>Servicios obligatorios</th>
+                            <th>Simulación combo</th>
+                            <th>Estado</th>
+                            <th class="text-center" width="190">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Items != null && Model.Items.Any())
+                        {
+                            foreach (var item in Model.Items)
+                            {
+                                var esActiva = item.Estado == EstadosRegistro.Activo;
+                                var esPorc = item.TipoDescuento == TiposDescuentoPromocion.Porcentual;
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@item.Nombre</div>
+                                        @if (!string.IsNullOrWhiteSpace(item.Descripcion))
+                                        {
+                                            <small class="text-muted" title="@item.Descripcion">
+                                                @(item.Descripcion.Length > 60 ? item.Descripcion.Substring(0, 60) + "..." : item.Descripcion)
+                                            </small>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge @(esPorc ? "bg-info text-dark" : "bg-warning text-dark")">
+                                            @(esPorc ? $"{item.Valor:N2}% OFF" : $"${item.Valor:N2} OFF")
+                                        </span>
+                                        <div class="small text-muted">@item.TipoDescuento</div>
+                                    </td>
+                                    <td>
+                                        <div>@item.FechaInicio.ToString("dd/MM/yyyy") - @item.FechaFin.ToString("dd/MM/yyyy")</div>
+                                        @if (item.EstaVigenteHoy)
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Vigente hoy</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-dark-subtle text-dark mb-1">@item.CantidadServicios servicio(s)</span>
+                                        <div class="small text-muted">
+                                            @string.Join(" + ", item.NombresServicios)
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="small text-muted">Base: $@item.BasePromocionable.ToString("N2")</div>
+                                        <div class="small text-danger">- $@item.DescuentoEstimadoCombo.ToString("N2")</div>
+                                        <div class="fw-bold text-success">Final: $@item.ImporteFinalCombo.ToString("N2")</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @(esActiva ? "bg-success" : "bg-secondary")">@item.Estado</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <a asp-action="Details" asp-route-id="@item.IdPromocion"
+                                               class="btn btn-outline-primary" title="Ver detalles">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <button type="button"
+                                                    class="btn btn-outline-warning btn-editar-promo"
+                                                    data-id="@item.IdPromocion"
+                                                    title="Editar promoción">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            @if (esActiva)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-outline-danger btn-desactivar-promo"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalDesactivarPromo"
+                                                        data-id="@item.IdPromocion"
+                                                        data-nombre="@item.Nombre"
+                                                        title="Desactivar promoción">
+                                                    <i class="bi bi-slash-circle"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <form asp-action="Reactivar" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.IdPromocion" />
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Reactivar promoción">
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                                    </button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-5">
+                                    <i class="bi bi-gift display-6 d-block mb-2"></i>
+                                    No se encontraron promociones para los filtros seleccionados.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3 flex-wrap">
+                <div class="text-muted small mb-2 mb-md-0">
+                    Mostrando <strong>@inicioReg</strong> a <strong>@finReg</strong> de <strong>@Model.TotalCount</strong> promociones
+                </div>
+                <nav aria-label="Navegación de promociones">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(filtro.Pagina == 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-pagina="@(filtro.Pagina - 1)"
+                               asp-route-search="@filtro.Search"
+                               asp-route-estado="@filtro.Estado"
+                               asp-route-tipoDescuento="@filtro.TipoDescuento"
+                               asp-route-soloVigentes="@filtro.SoloVigentes"
+                               asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
+                                <i class="bi bi-chevron-left"></i> Anterior
+                            </a>
+                        </li>
+                        @for (int i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(filtro.Pagina == i ? "active" : "")">
+                                <a class="page-link"
+                                   asp-action="Index"
+                                   asp-route-pagina="@i"
+                                   asp-route-search="@filtro.Search"
+                                   asp-route-estado="@filtro.Estado"
+                                   asp-route-tipoDescuento="@filtro.TipoDescuento"
+                                   asp-route-soloVigentes="@filtro.SoloVigentes"
+                                   asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
+                                    @i
+                                </a>
+                            </li>
+                        }
+                        <li class="page-item @(filtro.Pagina == Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-pagina="@(filtro.Pagina + 1)"
+                               asp-route-search="@filtro.Search"
+                               asp-route-estado="@filtro.Estado"
+                               asp-route-tipoDescuento="@filtro.TipoDescuento"
+                               asp-route-soloVigentes="@filtro.SoloVigentes"
+                               asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
+                                Siguiente <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </div>
+</div>
+
+@* MODAL CREAR PROMOCIÓN *@
+<div class="modal fade" id="modalCrearPromo" tabindex="-1" aria-labelledby="modalCrearPromoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalCrearPromoLabel">
+                    <i class="bi bi-plus-circle me-2"></i>Nueva Promoción
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="Crear" method="post" id="formCrearPromo">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Nombre de la Promoción *</label>
+                            <input type="text" name="Nombre" id="crear-nombre" class="form-control" required maxlength="150"
+                                   placeholder="Ej: Promo Otoño Corte + Lavado" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado *</label>
+                            <select name="Estado" id="crear-estado" class="form-select">
+                                <option value="@EstadosRegistro.Activo" selected>Activo</option>
+                                <option value="@EstadosRegistro.Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo de Descuento *</label>
+                            <select name="TipoDescuento" id="crear-tipo" class="form-select promo-calc-trigger" data-prefix="crear">
+                                <option value="@TiposDescuentoPromocion.Porcentual" selected>Porcentual (%)</option>
+                                <option value="@TiposDescuentoPromocion.MontoFijo">Monto Fijo ($)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Valor del Descuento *</label>
+                            <input type="number" step="0.01" min="0.01" name="Valor" id="crear-valor"
+                                   class="form-control promo-calc-trigger" data-prefix="crear" required placeholder="Ej: 20" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Inicio *</label>
+                            <input type="date" name="FechaInicio" id="crear-inicio" class="form-control" value="@hoyIso" required />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Fin *</label>
+                            <input type="date" name="FechaFin" id="crear-fin" class="form-control" value="@masTreintaIso" required />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Descripción</label>
+                            <textarea name="Descripcion" id="crear-descripcion" class="form-control" rows="2" maxlength="1000"
+                                      placeholder="Condiciones generales de la promoción..."></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Servicios obligatorios incluidos en la promoción *</label>
+                            <div class="border rounded p-2" style="max-height:220px; overflow-y:auto;" id="crear-lista-servicios">
+                                @if (serviciosActivos.Any())
+                                {
+                                    foreach (var srv in serviciosActivos)
+                                    {
+                                        <div class="form-check d-flex justify-content-between align-items-center border-bottom py-1">
+                                            <div>
+                                                <input class="form-check-input promo-srv-check promo-calc-trigger"
+                                                       type="checkbox"
+                                                       name="ServiciosIds"
+                                                       value="@srv.Id_servicio"
+                                                       id="crear-srv-@srv.Id_servicio"
+                                                       data-prefix="crear"
+                                                       data-precio="@srv.Precio.ToString("0.00", CultureInfo.InvariantCulture)" />
+                                                <label class="form-check-label" for="crear-srv-@srv.Id_servicio">
+                                                    @srv.Nombre <small class="text-muted">(@srv.Duracion min)</small>
+                                                </label>
+                                            </div>
+                                            <span class="badge bg-success-subtle text-success">$@srv.Precio.ToString("N2")</span>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="text-muted small mb-0">No hay servicios activos disponibles.</p>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="alert alert-light border mb-0 py-2">
+                                <div class="d-flex justify-content-between small flex-wrap gap-2">
+                                    <span>Base del combo: <strong id="crear-preview-base">$0.00</strong></span>
+                                    <span>Descuento estimado: <strong class="text-danger" id="crear-preview-desc">$0.00</strong></span>
+                                    <span>Importe final estimado: <strong class="text-success" id="crear-preview-final">$0.00</strong></span>
+                                </div>
+                                <div class="text-danger small mt-1 d-none" id="crear-preview-error"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle me-1"></i>Guardar Promoción
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@* MODAL EDITAR PROMOCIÓN *@
+<div class="modal fade" id="modalEditarPromo" tabindex="-1" aria-labelledby="modalEditarPromoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title" id="modalEditarPromoLabel">
+                    <i class="bi bi-pencil-square me-2"></i>Editar Promoción
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="Editar" method="post" id="formEditarPromo">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="IdPromocion" id="editar-id" />
+                <div class="modal-body">
+                    <div id="editar-aviso-historico" class="alert alert-warning d-none">
+                        <i class="bi bi-shield-lock me-1"></i>
+                        Esta promoción ya registra asignaciones consumidas o vinculadas a turnos; por integridad histórica no se pueden modificar tipo, valor ni servicios asociados.
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Nombre de la Promoción *</label>
+                            <input type="text" name="Nombre" id="editar-nombre" class="form-control" required maxlength="150" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado *</label>
+                            <select name="Estado" id="editar-estado" class="form-select">
+                                <option value="@EstadosRegistro.Activo">Activo</option>
+                                <option value="@EstadosRegistro.Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo de Descuento *</label>
+                            <select name="TipoDescuento" id="editar-tipo" class="form-select promo-calc-trigger" data-prefix="editar">
+                                <option value="@TiposDescuentoPromocion.Porcentual">Porcentual (%)</option>
+                                <option value="@TiposDescuentoPromocion.MontoFijo">Monto Fijo ($)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Valor del Descuento *</label>
+                            <input type="number" step="0.01" min="0.01" name="Valor" id="editar-valor"
+                                   class="form-control promo-calc-trigger" data-prefix="editar" required />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Inicio *</label>
+                            <input type="date" name="FechaInicio" id="editar-inicio" class="form-control" required />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Fin *</label>
+                            <input type="date" name="FechaFin" id="editar-fin" class="form-control" required />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Descripción</label>
+                            <textarea name="Descripcion" id="editar-descripcion" class="form-control" rows="2" maxlength="1000"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Servicios obligatorios incluidos en la promoción *</label>
+                            <div class="border rounded p-2" style="max-height:220px; overflow-y:auto;" id="editar-lista-servicios">
+                                @if (serviciosActivos.Any())
+                                {
+                                    foreach (var srv in serviciosActivos)
+                                    {
+                                        <div class="form-check d-flex justify-content-between align-items-center border-bottom py-1">
+                                            <div>
+                                                <input class="form-check-input promo-srv-check promo-calc-trigger"
+                                                       type="checkbox"
+                                                       name="ServiciosIds"
+                                                       value="@srv.Id_servicio"
+                                                       id="editar-srv-@srv.Id_servicio"
+                                                       data-prefix="editar"
+                                                       data-precio="@srv.Precio.ToString("0.00", CultureInfo.InvariantCulture)" />
+                                                <label class="form-check-label" for="editar-srv-@srv.Id_servicio">
+                                                    @srv.Nombre <small class="text-muted">(@srv.Duracion min)</small>
+                                                </label>
+                                            </div>
+                                            <span class="badge bg-success-subtle text-success">$@srv.Precio.ToString("N2")</span>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="text-muted small mb-0">No hay servicios activos disponibles.</p>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="alert alert-light border mb-0 py-2">
+                                <div class="d-flex justify-content-between small flex-wrap gap-2">
+                                    <span>Base del combo: <strong id="editar-preview-base">$0.00</strong></span>
+                                    <span>Descuento estimado: <strong class="text-danger" id="editar-preview-desc">$0.00</strong></span>
+                                    <span>Importe final estimado: <strong class="text-success" id="editar-preview-final">$0.00</strong></span>
+                                </div>
+                                <div class="text-danger small mt-1 d-none" id="editar-preview-error"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-check-circle me-1"></i>Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@* MODAL DESACTIVAR PROMOCIÓN *@
+<div class="modal fade" id="modalDesactivarPromo" tabindex="-1" aria-labelledby="modalDesactivarPromoLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="modalDesactivarPromoLabel">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Desactivar Promoción
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="Desactivar" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="desactivar-promo-id" />
+                <div class="modal-body text-center">
+                    <i class="bi bi-slash-circle text-danger display-4 d-block mb-3"></i>
+                    <h6>¿Deseas desactivar esta promoción?</h6>
+                    <p class="text-muted">Promoción: <strong id="desactivar-promo-nombre"></strong></p>
+                    <p class="text-muted small mb-0">
+                        Se realizará una baja lógica conservando el historial de asignaciones previas.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-slash-circle me-1"></i>Desactivar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@* MODAL SIMULADOR DE ELEGIBILIDAD Y CÁLCULO *@
+<div class="modal fade" id="modalSimular" tabindex="-1" aria-labelledby="modalSimularLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-dark">
+                <h5 class="modal-title" id="modalSimularLabel">
+                    <i class="bi bi-calculator me-2"></i>Simulador de Elegibilidad y Cálculo de Promociones
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small">
+                    Evaluación en solo lectura según fecha de prestación y servicios solicitados. Solo se aplica una promoción por operación y el descuento recae únicamente sobre los servicios incluidos en la promoción.
+                </p>
+                @Html.AntiForgeryToken()
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Fecha de prestación *</label>
+                        <input type="date" id="sim-fecha" class="form-control" value="@hoyIso" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">Promoción específica (opcional)</label>
+                        <select id="sim-promo-id" class="form-select">
+                            <option value="">Todas las promociones activas</option>
+                            @if (Model.Items != null)
+                            {
+                                foreach (var item in Model.Items)
+                                {
+                                    <option value="@item.IdPromocion">@item.Nombre (@item.Estado)</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Servicios solicitados *</label>
+                        <div class="border rounded p-2" style="max-height:190px; overflow-y:auto;">
+                            @if (serviciosActivos.Any())
+                            {
+                                foreach (var srv in serviciosActivos)
+                                {
+                                    <div class="form-check d-flex justify-content-between align-items-center border-bottom py-1">
+                                        <div>
+                                            <input class="form-check-input sim-srv-check" type="checkbox"
+                                                   value="@srv.Id_servicio" id="sim-srv-@srv.Id_servicio" />
+                                            <label class="form-check-label" for="sim-srv-@srv.Id_servicio">
+                                                @srv.Nombre
+                                            </label>
+                                        </div>
+                                        <span class="badge bg-success-subtle text-success">$@srv.Precio.ToString("N2")</span>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <p class="text-muted small mb-0">No hay servicios activos registrados.</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="btn-ejecutar-simulacion" class="btn btn-info text-dark fw-semibold">
+                    <i class="bi bi-play-circle me-1"></i>Evaluar Promociones
+                </button>
+
+                <div id="sim-resultado" class="mt-3 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/promociones.js" asp-append-version="true"></script>
+}

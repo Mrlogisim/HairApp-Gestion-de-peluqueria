@@ -65,8 +65,11 @@ builder.Services.AddScoped<PermisoService>();
 builder.Services.AddScoped<AuditoriaService>();
 builder.Services.AddScoped<TipoInsumoService>();
 builder.Services.AddScoped<InventarioService>();
+builder.Services.AddScoped<TipoEquipamientoService>();
+builder.Services.AddScoped<EquipamientoService>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<ServicioService>();
+builder.Services.AddScoped<PromocionService>();
 builder.Services.AddScoped<PeluqueroService>();
 
 

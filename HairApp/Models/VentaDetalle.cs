@@ -23,16 +23,9 @@ namespace HairApp.Models
         [ForeignKey(nameof(IdVentaTurno))]
         public VentaTurno? VentaTurno { get; set; }
 
-        [Column("cantidad")]
-        public int Cantidad { get; set; }
-
-        // Precio histórico unitario
-        [Column("precio_unitario")]
+        // Precio histórico del servicio al momento de facturarlo, antes de aplicar descuentos.
+        [Column("precio_servicio")]
         [Precision(14, 2)]
-        public decimal PrecioUnitario { get; set; }
-
-        [Column("subtotal")]
-        [Precision(14, 2)]
-        public decimal Subtotal { get; set; }
+        public decimal PrecioServicio { get; set; }
     }
 }
