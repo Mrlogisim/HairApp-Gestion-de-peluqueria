@@ -1,59 +1,90 @@
-﻿@model IEnumerable<HairApp.Models.Peluquero>
+﻿@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model PeluqueroListadoVm
 
 @{
     ViewData["Title"] = "Peluqueros";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var filtro = Model.Filtro ?? new PeluqueroFiltroDto();
+    var inicioReg = Model.TotalCount == 0 ? 0 : ((filtro.Pagina - 1) * filtro.CantidadPorPagina) + 1;
+    var finReg = Math.Min(filtro.Pagina * filtro.CantidadPorPagina, Model.TotalCount);
 }
 
 @if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 }
 @if (TempData["Error"] != null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
         <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 }
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="fw-bold text-primary">
-            <i class="bi bi-person-badge me-2"></i>Gestión de Peluqueros
-        </h2>
-        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCrear">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="fw-bold text-primary mb-1">
+                <i class="bi bi-person-badge me-2"></i>Gestión de Peluqueros
+            </h2>
+            <div class="d-flex gap-2 small">
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                    Activos: @Model.TotalActivos
+                </span>
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                    Inactivos: @Model.TotalInactivos
+                </span>
+            </div>
+        </div>
+        <a asp-action="Create" class="btn btn-success">
             <i class="bi bi-plus-circle me-1"></i>Nuevo Peluquero
-        </button>
+        </a>
     </div>
 
-    @* BARRA DE BÚSQUEDA Y FILTROS *@
-    <form method="get" asp-action="Index" class="mb-3">
-        <div class="row g-2">
-            <div class="col-md-8">
-                <div class="input-group">
-                    <input type="hidden" name="cantidadPorPagina" value="@ViewBag.CantidadPorPagina" />
-                    <input type="text" name="search" class="form-control" placeholder="Buscar por nombre, apellido, teléfono o especialidad..." value="@ViewBag.Search" />
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="bi bi-search"></i> Buscar
+    @* Barra de búsqueda y filtros *@
+    <form method="get" asp-action="Index" class="card shadow-sm mb-3">
+        <div class="card-body">
+            <input type="hidden" name="cantidadPorPagina" value="@filtro.CantidadPorPagina" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small text-muted mb-1">Buscar</label>
+                    <input type="text" name="search" class="form-control"
+                           placeholder="Nombre, apellido, DNI, teléfono, email o servicio..."
+                           value="@filtro.Search" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="@EstadosRegistro.Activo" selected="@(filtro.Estado == EstadosRegistro.Activo)">Activos</option>
+                        <option value="@EstadosRegistro.Inactivo" selected="@(filtro.Estado == EstadosRegistro.Inactivo)">Inactivos</option>
+                        <option value="Todos" selected="@(string.Equals(filtro.Estado, "Todos", StringComparison.OrdinalIgnoreCase))">Todos</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Servicio asociado</label>
+                    <select name="idServicio" class="form-select">
+                        <option value="">Todos los servicios</option>
+                        @foreach (var srv in Model.ServiciosDisponibles)
+                        {
+                            <option value="@srv.Id_servicio" selected="@(filtro.IdServicio == srv.Id_servicio)">@srv.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-primary w-100">
+                        <i class="bi bi-search"></i> Filtrar
                     </button>
-                    @if (!string.IsNullOrEmpty(ViewBag.Search) || ViewBag.ActivoFiltro != null)
+                    @if (!string.IsNullOrWhiteSpace(filtro.Search) || filtro.Estado != EstadosRegistro.Activo || filtro.IdServicio.HasValue)
                     {
-                        <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar búsqueda">
+                        <a asp-action="Index" class="btn btn-outline-secondary" title="Limpiar filtros">
                             <i class="bi bi-x-lg"></i>
                         </a>
                     }
                 </div>
-            </div>
-            <div class="col-md-4">
-                <select name="activo" class="form-select" onchange="this.form.submit()">
-                    <option value="">Todos los estados</option>
-                    <option value="true" selected="@(ViewBag.ActivoFiltro == true ? "selected" : null)">Activos</option>
-                    <option value="false" selected="@(ViewBag.ActivoFiltro == false ? "selected" : null)">Inactivos</option>
-                </select>
             </div>
         </div>
     </form>
@@ -64,43 +95,50 @@
                 <table class="table table-striped table-hover align-middle mb-0">
                     <thead class="table-primary">
                         <tr>
-                            <th>Nombre Completo</th>
-                            <th>Teléfono</th>
-                            <th>Email</th>
-                            <th>Especialidad</th>
+                            <th>Profesional</th>
+                            <th>DNI / Contacto</th>
+                            <th>Especialidad / Comisión</th>
+                            <th>Servicios habilitados</th>
+                            <th>Agenda</th>
                             <th>Estado</th>
                             <th class="text-center" width="180">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @if (Model != null && Model.Any())
+                        @if (Model.Items != null && Model.Items.Any())
                         {
-                            foreach (var item in Model)
+                            foreach (var item in Model.Items)
                             {
+                                var esActivo = item.Estado == EstadosRegistro.Activo;
                                 <tr>
                                     <td>
-                                        <div class="fw-bold">@item.Nombre @item.Apellido</div>
-                                        <small class="text-muted">ID: @item.Id</small>
+                                        <div class="d-flex align-items-center gap-2">
+                                            @if (!string.IsNullOrWhiteSpace(item.FotoPerfil))
+                                            {
+                                                <img src="@item.FotoPerfil" alt="@item.NombreCompleto"
+                                                     class="rounded-circle object-fit-cover border"
+                                                     style="width:38px;height:38px;" />
+                                            }
+                                            else
+                                            {
+                                                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold"
+                                                     style="width:38px;height:38px;">
+                                                    <i class="bi bi-person"></i>
+                                                </div>
+                                            }
+                                            <div>
+                                                <div class="fw-bold">@item.NombreCompleto</div>
+                                                <small class="text-muted">ID #@item.IdPeluquero</small>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td>
-                                        <span class="text-nowrap">
-                                            <i class="bi bi-telephone me-1"></i>@item.Telefono
-                                        </span>
+                                        <div class="small"><strong>DNI:</strong> @(string.IsNullOrWhiteSpace(item.Dni) ? "-" : item.Dni)</div>
+                                        <div class="small"><i class="bi bi-telephone me-1"></i>@(item.Telefono ?? "-")</div>
+                                        <div class="small text-muted text-break"><i class="bi bi-envelope me-1"></i>@(item.Email ?? "-")</div>
                                     </td>
                                     <td>
-                                        @if (!string.IsNullOrEmpty(item.Email))
-                                        {
-                                            <span class="text-break">
-                                                <i class="bi bi-envelope me-1"></i>@item.Email
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted small">No especificado</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (!string.IsNullOrEmpty(item.Especialidad))
+                                        @if (!string.IsNullOrWhiteSpace(item.Especialidad))
                                         {
                                             <span class="badge bg-secondary">@item.Especialidad</span>
                                         }
@@ -108,78 +146,68 @@
                                         {
                                             <span class="text-muted small">Sin especialidad</span>
                                         }
+                                        <div class="small text-muted mt-1">Comisión: @item.Comision.ToString("N2")%</div>
                                     </td>
                                     <td>
-                                        @if (item.Activo)
+                                        @if (item.CantidadServicios == 0)
                                         {
-                                            <span class="badge bg-success">Activo</span>
+                                            <span class="text-muted small">Sin servicios asignados</span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-danger">Inactivo</span>
+                                            <span class="badge bg-info text-dark mb-1">@item.CantidadServicios servicio(s)</span>
+                                            <div class="small text-muted">@string.Join(", ", item.NombresServicios.Take(3))@(item.CantidadServicios > 3 ? "..." : "")</div>
                                         }
+                                    </td>
+                                    <td>
+                                        @if (item.TieneAgendaVigente)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Vigente</span>
+                                        }
+                                        else if (item.CantidadAgendasActivas > 0)
+                                        {
+                                            <span class="badge bg-warning text-dark">Activa (fuera de fecha hoy)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Sin agenda vigente</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge @(esActivo ? "bg-success" : "bg-secondary")">@item.Estado</span>
                                     </td>
                                     <td class="text-center">
                                         <div class="btn-group btn-group-sm" role="group">
-                                            <button class="btn btn-outline-primary"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalDetalles"
-                                                    data-id="@item.Id"
-                                                    data-nombre="@item.Nombre"
-                                                    data-apellido="@item.Apellido"
-                                                    data-telefono="@item.Telefono"
-                                                    data-email="@item.Email"
-                                                    data-especialidad="@item.Especialidad"
-                                                    data-activo="@item.Activo"
-                                                    title="Ver detalles">
+                                            <a asp-action="Details" asp-route-id="@item.IdPeluquero"
+                                               class="btn btn-outline-primary" title="Ver detalles">
                                                 <i class="bi bi-eye"></i>
-                                            </button>
-
-                                            <button class="btn btn-outline-warning"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalEditar"
-                                                    data-id="@item.Id"
-                                                    data-nombre="@item.Nombre"
-                                                    data-apellido="@item.Apellido"
-                                                    data-telefono="@item.Telefono"
-                                                    data-email="@item.Email"
-                                                    data-especialidad="@item.Especialidad"
-                                                    data-activo="@item.Activo"
-                                                    title="Editar peluquero">
+                                            </a>
+                                            <a asp-action="Edit" asp-route-id="@item.IdPeluquero"
+                                               class="btn btn-outline-warning" title="Editar peluquero y agenda">
                                                 <i class="bi bi-pencil-square"></i>
-                                            </button>
-
-                                            @if (item.Activo)
+                                            </a>
+                                            @if (esActivo)
                                             {
-                                                <form asp-action="CambiarEstado" method="post" class="d-inline">
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@item.Id" />
-                                                    <input type="hidden" name="activo" value="false" />
-                                                    <button type="submit" class="btn btn-outline-secondary" title="Desactivar">
-                                                        <i class="bi bi-pause-circle"></i>
-                                                    </button>
-                                                </form>
+                                                <button type="button"
+                                                        class="btn btn-outline-danger btn-baja-peluquero"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#modalBaja"
+                                                        data-id="@item.IdPeluquero"
+                                                        data-nombre="@item.NombreCompleto"
+                                                        title="Dar de baja">
+                                                    <i class="bi bi-person-slash"></i>
+                                                </button>
                                             }
                                             else
                                             {
-                                                <form asp-action="CambiarEstado" method="post" class="d-inline">
+                                                <form asp-action="Restablecer" method="post" class="d-inline">
                                                     @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@item.Id" />
-                                                    <input type="hidden" name="activo" value="true" />
-                                                    <button type="submit" class="btn btn-outline-success" title="Activar">
-                                                        <i class="bi bi-play-circle"></i>
+                                                    <input type="hidden" name="id" value="@item.IdPeluquero" />
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Restablecer cuenta">
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
                                                     </button>
                                                 </form>
                                             }
-
-                                            <button class="btn btn-outline-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalEliminar"
-                                                    data-id="@item.Id"
-                                                    data-nombre="@item.Nombre @item.Apellido"
-                                                    title="Eliminar peluquero">
-                                                <i class="bi bi-trash3"></i>
-                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -188,10 +216,9 @@
                         else
                         {
                             <tr>
-                                <td colspan="6" class="text-center text-muted py-5">
-                                    <i class="bi bi-person-x display-4 d-block mb-3 opacity-50"></i>
-                                    <h5>No se encontraron resultados</h5>
-                                    <p>Intenta con otra búsqueda o agrega un nuevo peluquero.</p>
+                                <td colspan="7" class="text-center text-muted py-5">
+                                    <i class="bi bi-person-x display-6 d-block mb-2"></i>
+                                    No se encontraron peluqueros para los filtros seleccionados.
                                 </td>
                             </tr>
                         }
@@ -200,48 +227,47 @@
             </div>
         </div>
 
-        @* PAGINACIÓN *@
-        @if (ViewBag.TotalPaginas > 1)
+        @if (Model.TotalPages > 1)
         {
             <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3 flex-wrap">
                 <div class="text-muted small mb-2 mb-md-0">
-                    Mostrando <strong>@ViewBag.RegistroInicio</strong> a <strong>@ViewBag.RegistroFin</strong> de <strong>@ViewBag.TotalRegistros</strong> peluqueros
+                    Mostrando <strong>@inicioReg</strong> a <strong>@finReg</strong> de <strong>@Model.TotalCount</strong> peluqueros
                 </div>
-
-                <nav aria-label="Navegación de páginas">
+                <nav aria-label="Navegación de peluqueros">
                     <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item @(ViewBag.PaginaActual == 1 ? "disabled" : "")">
+                        <li class="page-item @(filtro.Pagina == 1 ? "disabled" : "")">
                             <a class="page-link"
                                asp-action="Index"
-                               asp-route-pagina="@(ViewBag.PaginaActual - 1)"
-                               asp-route-search="@ViewBag.Search"
-                               asp-route-activo="@ViewBag.ActivoFiltro"
-                               asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
+                               asp-route-pagina="@(filtro.Pagina - 1)"
+                               asp-route-search="@filtro.Search"
+                               asp-route-estado="@filtro.Estado"
+                               asp-route-idServicio="@filtro.IdServicio"
+                               asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
                                 <i class="bi bi-chevron-left"></i> Anterior
                             </a>
                         </li>
-
-                        @for (int i = 1; i <= ViewBag.TotalPaginas; i++)
+                        @for (int i = 1; i <= Model.TotalPages; i++)
                         {
-                            <li class="page-item @(ViewBag.PaginaActual == i ? "active" : "")">
+                            <li class="page-item @(filtro.Pagina == i ? "active" : "")">
                                 <a class="page-link"
                                    asp-action="Index"
                                    asp-route-pagina="@i"
-                                   asp-route-search="@ViewBag.Search"
-                                   asp-route-activo="@ViewBag.ActivoFiltro"
-                                   asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
+                                   asp-route-search="@filtro.Search"
+                                   asp-route-estado="@filtro.Estado"
+                                   asp-route-idServicio="@filtro.IdServicio"
+                                   asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
                                     @i
                                 </a>
                             </li>
                         }
-
-                        <li class="page-item @(ViewBag.PaginaActual == ViewBag.TotalPaginas ? "disabled" : "")">
+                        <li class="page-item @(filtro.Pagina == Model.TotalPages ? "disabled" : "")">
                             <a class="page-link"
                                asp-action="Index"
-                               asp-route-pagina="@(ViewBag.PaginaActual + 1)"
-                               asp-route-search="@ViewBag.Search"
-                               asp-route-activo="@ViewBag.ActivoFiltro"
-                               asp-route-cantidadPorPagina="@ViewBag.CantidadPorPagina">
+                               asp-route-pagina="@(filtro.Pagina + 1)"
+                               asp-route-search="@filtro.Search"
+                               asp-route-estado="@filtro.Estado"
+                               asp-route-idServicio="@filtro.IdServicio"
+                               asp-route-cantidadPorPagina="@filtro.CantidadPorPagina">
                                 Siguiente <i class="bi bi-chevron-right"></i>
                             </a>
                         </li>
@@ -252,274 +278,31 @@
     </div>
 </div>
 
-@* MODAL PARA CREAR UN PELUQUERO *@
-<div class="modal fade" id="modalCrear" tabindex="-1" aria-labelledby="modalCrearLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title" id="modalCrearLabel">
-                    <i class="bi bi-plus-circle me-2"></i>Nuevo Peluquero
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form asp-action="Create" method="post" id="formCrear">
-                <div class="modal-body">
-                    @Html.AntiForgeryToken()
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Nombre *</label>
-                                <input type="text" name="Nombre" class="form-control" required
-                                       placeholder="Ej: Juan" maxlength="50" />
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Apellido *</label>
-                                <input type="text" name="Apellido" class="form-control" required
-                                       placeholder="Ej: Pérez" maxlength="50" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Teléfono *</label>
-                                <input type="tel" name="Telefono" class="form-control" required
-                                       placeholder="Ej: 123-456-7890" id="telefonoCrear" />
-                                <div class="form-text">Debe ser único</div>
-                                <div class="invalid-feedback" id="telefonoErrorCrear"></div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Email</label>
-                                <input type="email" name="Email" class="form-control"
-                                       placeholder="ejemplo@correo.com" id="emailCrear" />
-                                <div class="form-text">Opcional, pero debe ser único</div>
-                                <div class="invalid-feedback" id="emailErrorCrear"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="mb-3">
-                                <label class="form-label">Especialidad</label>
-                                <input type="text" name="Especialidad" class="form-control"
-                                       placeholder="Ej: Cortes de cabello, Coloración, etc." maxlength="100" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="Activo" checked id="activoCrear">
-                            <label class="form-check-label" for="activoCrear">
-                                Peluquero activo
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="bi bi-x-circle me-1"></i>Cancelar
-                    </button>
-                    <button type="submit" class="btn btn-success" id="btnGuardarCrear">
-                        <i class="bi bi-check-circle me-1"></i>Guardar Peluquero
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-@* MODAL PARA VER DETALLES *@
-<div class="modal fade" id="modalDetalles" tabindex="-1" aria-labelledby="modalDetallesLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-info text-white">
-                <h5 class="modal-title" id="modalDetallesLabel">
-                    <i class="bi bi-eye me-2"></i>Detalles del Peluquero
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Nombre Completo</label>
-                            <p class="form-control-plaintext" id="detalle-nombre-completo">-</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">ID</label>
-                            <p class="form-control-plaintext text-muted" id="detalle-id">-</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Teléfono</label>
-                            <p class="form-control-plaintext">
-                                <i class="bi bi-telephone me-1"></i><span id="detalle-telefono">-</span>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Email</label>
-                            <p class="form-control-plaintext">
-                                <i class="bi bi-envelope me-1"></i><span id="detalle-email">-</span>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Especialidad</label>
-                            <p class="form-control-plaintext">
-                                <span id="detalle-especialidad" class="badge bg-secondary">-</span>
-                            </p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="mb-3">
-                            <label class="form-label fw-bold">Estado</label>
-                            <p class="form-control-plaintext">
-                                <span id="detalle-estado">-</span>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="bi bi-x-circle me-1"></i>Cerrar
-                </button>
-                <button type="button" class="btn btn-warning" id="btn-editar-desde-detalles">
-                    <i class="bi bi-pencil-square me-1"></i>Editar Peluquero
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-@* MODAL PARA EDITAR *@
-<div class="modal fade" id="modalEditar" tabindex="-1" aria-labelledby="modalEditarLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-warning text-dark">
-                <h5 class="modal-title" id="modalEditarLabel">
-                    <i class="bi bi-pencil-square me-2"></i>Editar Peluquero
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form asp-action="Edit" method="post" id="formEditar">
-                <div class="modal-body">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" id="edit-id" name="Id" />
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Nombre *</label>
-                                <input type="text" id="edit-nombre" name="Nombre" class="form-control" required maxlength="50" />
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Apellido *</label>
-                                <input type="text" id="edit-apellido" name="Apellido" class="form-control" required maxlength="50" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Teléfono *</label>
-                                <input type="tel" id="edit-telefono" name="Telefono" class="form-control" required />
-                                <div class="form-text">Debe ser único</div>
-                                <div class="invalid-feedback" id="telefonoErrorEditar"></div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Email</label>
-                                <input type="email" id="edit-email" name="Email" class="form-control" />
-                                <div class="form-text">Opcional, pero debe ser único</div>
-                                <div class="invalid-feedback" id="emailErrorEditar"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-12">
-                            <div class="mb-3">
-                                <label class="form-label">Especialidad</label>
-                                <input type="text" id="edit-especialidad" name="Especialidad" class="form-control" maxlength="100" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="edit-activo" name="Activo">
-                            <label class="form-check-label" for="edit-activo">
-                                Peluquero activo
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="bi bi-x-circle me-1"></i>Cancelar
-                    </button>
-                    <button type="submit" class="btn btn-success" id="btnGuardarEditar">
-                        <i class="bi bi-check-circle me-1"></i>Guardar Cambios
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-@* MODAL PARA ELIMINAR *@
-<div class="modal fade" id="modalEliminar" tabindex="-1" aria-labelledby="modalEliminarLabel" aria-hidden="true">
+@* Modal de confirmación de baja lógica *@
+<div class="modal fade" id="modalBaja" tabindex="-1" aria-labelledby="modalBajaLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="modalEliminarLabel">
-                    <i class="bi bi-exclamation-triangle me-2"></i>Confirmar Eliminación
+                <h5 class="modal-title" id="modalBajaLabel">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Dar de Baja a Peluquero
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form asp-action="Delete" method="post">
-                <div class="modal-body">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" id="delete-id" name="id" />
-                    <div class="text-center">
-                        <i class="bi bi-trash3 text-danger display-4 d-block mb-3"></i>
-                        <h6>¿Estás seguro de que deseas eliminar este peluquero?</h6>
-                        <p class="text-muted">Peluquero: <strong id="delete-nombre"></strong></p>
-                        <p class="text-danger small">
-                            <i class="bi bi-info-circle me-1"></i>
-                            Esta acción no se puede deshacer y eliminará todos los registros asociados.
-                        </p>
-                    </div>
+            <form asp-action="DarDeBaja" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="baja-id" name="id" />
+                <div class="modal-body text-center">
+                    <i class="bi bi-person-slash text-danger display-4 d-block mb-3"></i>
+                    <h6>¿Deseas dar de baja a este peluquero?</h6>
+                    <p class="text-muted">Peluquero: <strong id="baja-nombre"></strong></p>
+                    <p class="text-muted small mb-0">
+                        Se realizará una baja lógica sobre la cuenta de usuario, impidiendo el inicio de sesión y nuevas asignaciones de turnos sin eliminar su historial. La operación se bloqueará si existen turnos futuros Reservados o Confirmados.
+                    </p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <i class="bi bi-x-circle me-1"></i>Cancelar
-                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
                     <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash3 me-1"></i>Eliminar
+                        <i class="bi bi-person-slash me-1"></i>Confirmar Baja
                     </button>
                 </div>
             </form>

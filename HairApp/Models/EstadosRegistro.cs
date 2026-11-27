@@ -113,4 +113,83 @@ namespace HairApp.Models
         public const string Vencida = "Vencida";
         public const string Cancelada = "Cancelada";
     }
+
+    public static class TiposTurnoHorario
+    {
+        public const string Maniana = "Mañana";
+        public const string Tarde = "Tarde";
+        public const string Noche = "Noche";
+        public const string JornadaCompleta = "Jornada Completa";
+        public const string Personalizado = "Personalizado";
+
+        public static readonly string[] Todos =
+        [
+            Maniana,
+            Tarde,
+            Noche,
+            JornadaCompleta,
+            Personalizado
+        ];
+
+        public static string? Normalizar(string? tipo)
+        {
+            if (string.IsNullOrWhiteSpace(tipo))
+                return null;
+
+            var t = tipo.Trim();
+            if (string.Equals(t, Maniana, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Manana", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Maniana", StringComparison.OrdinalIgnoreCase))
+            {
+                return Maniana;
+            }
+
+            if (string.Equals(t, Tarde, StringComparison.OrdinalIgnoreCase))
+                return Tarde;
+
+            if (string.Equals(t, Noche, StringComparison.OrdinalIgnoreCase))
+                return Noche;
+
+            if (string.Equals(t, JornadaCompleta, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "JornadaCompleta", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Corrido", StringComparison.OrdinalIgnoreCase))
+            {
+                return JornadaCompleta;
+            }
+
+            if (string.Equals(t, Personalizado, StringComparison.OrdinalIgnoreCase))
+                return Personalizado;
+
+            return null;
+        }
+    }
+
+    public static class DiasSemanaIso
+    {
+        public const short Lunes = 1;
+        public const short Martes = 2;
+        public const short Miercoles = 3;
+        public const short Jueves = 4;
+        public const short Viernes = 5;
+        public const short Sabado = 6;
+        public const short Domingo = 7;
+
+        public static readonly short[] Todos = [Lunes, Martes, Miercoles, Jueves, Viernes, Sabado, Domingo];
+
+        public static bool EsValido(short dia) => dia >= Lunes && dia <= Domingo;
+
+        public static string Nombre(short dia) => dia switch
+        {
+            Lunes => "Lunes",
+            Martes => "Martes",
+            Miercoles => "Miércoles",
+            Jueves => "Jueves",
+            Viernes => "Viernes",
+            Sabado => "Sábado",
+            Domingo => "Domingo",
+            _ => $"Día {dia}"
+        };
+
+        public static short DesdeDayOfWeek(DayOfWeek dow) => dow == DayOfWeek.Sunday ? Domingo : (short)dow;
+    }
 }

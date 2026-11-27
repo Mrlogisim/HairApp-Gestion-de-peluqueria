@@ -1,4 +1,5 @@
-﻿@* Views/Shared/_Layout.cshtml *@
+﻿@using HairApp.Services
+@* Views/Shared/_Layout.cshtml *@
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -17,6 +18,16 @@
 </head>
 <body>
 
+    @{
+        var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString();
+        var actionActual = ViewContext.RouteData.Values["action"]?.ToString();
+        var enInventario = controllerActual == "Insumos"
+            || controllerActual == "Equipamientos"
+            || controllerActual == "TiposEquipamiento";
+        var esPeluquero = User.IsInRole(NombresRol.Peluquero);
+        var esAdmin = User.IsInRole(NombresRol.Administrador);
+    }
+
     <!-- Barra lateral -->
     <nav class="sidebar">
         <div class="px-3 mb-3">
@@ -28,27 +39,34 @@
                     <i class="bi bi-house-door"></i>Inicio
                 </a>
             </li>
+            @if (esPeluquero)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(controllerActual == "Peluqueros" && actionActual == "MiPerfil" ? "active" : "")"
+                       asp-controller="Peluqueros" asp-action="MiPerfil">
+                        <i class="bi bi-person-circle"></i>Mi Perfil
+                    </a>
+                </li>
+            }
             <li class="nav-item">
                 <a class="nav-link" asp-controller="Turnos" asp-action="Index">
                     <i class="bi bi-calendar-check"></i>Turnos
                 </a>
             </li>
-            <li class="nav-item">
-                <a class="nav-link" asp-controller="Peluqueros" asp-action="Index">
-                    <i class="bi bi-person-badge"></i>Peluqueros
-                </a>
-            </li>
+            @if (esAdmin || !esPeluquero)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(controllerActual == "Peluqueros" && actionActual != "MiPerfil" ? "active" : "")"
+                       asp-controller="Peluqueros" asp-action="Index">
+                        <i class="bi bi-person-badge"></i>Peluqueros
+                    </a>
+                </li>
+            }
             <li class="nav-item">
                 <a class="nav-link" asp-controller="Clientes" asp-action="Index">
                     <i class="bi bi-people"></i>Clientes
                 </a>
             </li>
-            @{
-                var controllerActual = ViewContext.RouteData.Values["controller"]?.ToString();
-                var enInventario = controllerActual == "Insumos"
-                    || controllerActual == "Equipamientos"
-                    || controllerActual == "TiposEquipamiento";
-            }
 
             <li class="nav-item">
                 <a class="nav-link @(controllerActual == "Servicios" ? "active" : "")" asp-controller="Servicios" asp-action="Index">
@@ -95,9 +113,18 @@
 
                 <ul class="dropdown-menu dropdown-menu-end shadow">
                     <li>
-                        <a class="dropdown-item" asp-controller="Account" asp-action="Profile">
-                            <i class="bi bi-person-circle"></i> Perfil
-                        </a>
+                        @if (esPeluquero)
+                        {
+                            <a class="dropdown-item" asp-controller="Peluqueros" asp-action="MiPerfil">
+                                <i class="bi bi-person-circle"></i> Mi Perfil
+                            </a>
+                        }
+                        else
+                        {
+                            <a class="dropdown-item" asp-controller="Account" asp-action="Profile">
+                                <i class="bi bi-person-circle"></i> Perfil
+                            </a>
+                        }
                     </li>
                     <li>
                         <a class="dropdown-item" asp-controller="Account" asp-action="Settings">

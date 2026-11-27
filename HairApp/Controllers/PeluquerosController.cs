@@ -1,6 +1,9 @@
 ﻿using HairApp.Models;
+using HairApp.Models.ViewModels;
+using HairApp.Security;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HairApp.Controllers
@@ -8,257 +11,571 @@ namespace HairApp.Controllers
     [Authorize]
     public class PeluquerosController : Controller
     {
-        private readonly PeluqueroService _peluqueroService;
+        private static readonly string[] ExtensionesFotoPermitidas = [".jpg", ".jpeg", ".png", ".webp"];
+        private const long MaxBytesFotoPerfil = 2 * 1024 * 1024;
 
-        public PeluquerosController(PeluqueroService peluqueroService)
+        private readonly PeluqueroService _peluqueroService;
+        private readonly AgendaPeluqueroService _agendaService;
+        private readonly ServicioService _servicioService;
+        private readonly UserManager<Usuario> _userManager;
+        private readonly SignInManager<Usuario> _signInManager;
+        private readonly IWebHostEnvironment _env;
+
+        public PeluquerosController(
+            PeluqueroService peluqueroService,
+            AgendaPeluqueroService agendaService,
+            ServicioService servicioService,
+            UserManager<Usuario> userManager,
+            SignInManager<Usuario> signInManager,
+            IWebHostEnvironment env)
         {
             _peluqueroService = peluqueroService;
+            _agendaService = agendaService;
+            _servicioService = servicioService;
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _env = env;
         }
 
-        // GET: Peluqueros (con paginación y búsqueda)
-        public async Task<IActionResult> Index(string search, int pagina = 1, int cantidadPorPagina = 10, bool? activo = null)
+        private int? ObtenerUsuarioIdActual()
         {
+            var raw = _userManager.GetUserId(User);
+            return int.TryParse(raw, out var id) && id > 0 ? id : null;
+        }
+
+        private string PrimerErrorModelState(string fallback) =>
+            ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? fallback;
+
+        private async Task<(bool Ok, string? UrlRelativa, string? RutaFisicaGuardada, string? Error)> ProcesarFotoArchivoAsync(IFormFile? archivo)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return (true, null, null, null);
+
+            if (archivo.Length > MaxBytesFotoPerfil)
+                return (false, null, null, "La foto de perfil no puede superar los 2 MB.");
+
+            var ext = Path.GetExtension(archivo.FileName).ToLowerInvariant();
+            if (!ExtensionesFotoPermitidas.Contains(ext))
+                return (false, null, null, "Formato de imagen no válido. Solo se permiten archivos JPG, PNG o WEBP.");
+
+            var webRoot = string.IsNullOrWhiteSpace(_env.WebRootPath)
+                ? Path.Combine(_env.ContentRootPath, "wwwroot")
+                : _env.WebRootPath;
+            var carpeta = Path.Combine(webRoot, "uploads", "perfiles");
+            Directory.CreateDirectory(carpeta);
+
+            var nombreArchivo = $"{Guid.NewGuid():N}{ext}";
+            var rutaFisica = Path.Combine(carpeta, nombreArchivo);
+
+            await using (var stream = new FileStream(rutaFisica, FileMode.Create))
+            {
+                await archivo.CopyToAsync(stream);
+            }
+
+            return (true, $"/uploads/perfiles/{nombreArchivo}", rutaFisica, null);
+        }
+
+        private static void LimpiarArchivoTemporal(string? rutaFisica)
+        {
+            if (string.IsNullOrWhiteSpace(rutaFisica))
+                return;
+
             try
             {
-                // Obtener datos paginados
-                var (peluqueros, totalCount, totalPages) = await _peluqueroService.ObtenerPaginadosAsync(
-                    pagina, cantidadPorPagina, search, activo);
-
-                // Pasar datos a la vista
-                ViewBag.PaginaActual = pagina;
-                ViewBag.TotalPaginas = totalPages;
-                ViewBag.TotalRegistros = totalCount;
-                ViewBag.CantidadPorPagina = cantidadPorPagina;
-                ViewBag.Search = search;
-                ViewBag.ActivoFiltro = activo;
-
-                // Calcular rangos para mostrar
-                ViewBag.RegistroInicio = totalCount == 0 ? 0 : ((pagina - 1) * cantidadPorPagina) + 1;
-                ViewBag.RegistroFin = Math.Min(pagina * cantidadPorPagina, totalCount);
-
-                return View(peluqueros);
+                if (System.IO.File.Exists(rutaFisica))
+                    System.IO.File.Delete(rutaFisica);
             }
-            catch (Exception ex)
+            catch
             {
-                TempData["Error"] = "Error al cargar los peluqueros: " + ex.Message;
-                return View(new List<Peluquero>());
             }
         }
 
-        // GET: Peluqueros/Details/5
+        // ==================================================================
+        // OPERACIONES ADMINISTRATIVAS (SOLO ADMINISTRADOR ACTIVO)
+        // ==================================================================
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Index(
+            string? search = null,
+            string? estado = null,
+            int? idServicio = null,
+            int pagina = 1,
+            int cantidadPorPagina = 10)
+        {
+            var vm = await _peluqueroService.BuscarPeluquerosAsync(new PeluqueroFiltroDto
+            {
+                Search = search,
+                Estado = string.IsNullOrWhiteSpace(estado) ? EstadosRegistro.Activo : estado,
+                IdServicio = idServicio,
+                Pagina = pagina,
+                CantidadPorPagina = cantidadPorPagina
+            });
+
+            return View(vm);
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
         public async Task<IActionResult> Details(int? id)
         {
-            if (id == null)
+            if (id == null || id.Value <= 0)
             {
-                TempData["Error"] = "ID de peluquero no especificado";
+                TempData["Error"] = "Identificador de peluquero no especificado.";
                 return RedirectToAction(nameof(Index));
             }
 
-            var peluquero = await _peluqueroService.ObtenerPorIdAsync(id.Value);
-            if (peluquero == null)
+            var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(
+                id.Value,
+                ObtenerUsuarioIdActual(),
+                registrarAuditoriaConsulta: true);
+
+            if (detalle == null)
             {
-                TempData["Error"] = "Peluquero no encontrado";
+                TempData["Error"] = "Peluquero no encontrado.";
                 return RedirectToAction(nameof(Index));
             }
 
-            return View(peluquero);
+            return View(detalle);
         }
 
-     
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Create()
+        {
+            ViewBag.ServiciosActivos = await _servicioService.ObtenerTodosAsync();
 
-        // POST: Peluqueros/Create
+            var modelo = new PeluqueroCrearDto
+            {
+                FechaContratacion = DateOnly.FromDateTime(DateTime.Today),
+                AgendaFechaDesde = DateOnly.FromDateTime(DateTime.Today),
+                AgendaEstado = EstadosRegistro.Activo,
+                Horarios =
+                [
+                    new HorarioSemanalInputDto
+                    {
+                        DiaSemana = DiasSemanaIso.Lunes,
+                        TipoTurno = TiposTurnoHorario.Maniana,
+                        HoraInicio = new TimeOnly(8, 0),
+                        HoraFin = new TimeOnly(12, 0)
+                    }
+                ]
+            };
+
+            return View(modelo);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Peluquero peluquero)
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Create(PeluqueroCrearDto dto, IFormFile? fotoArchivo = null)
         {
-            try
+            ViewBag.ServiciosActivos = await _servicioService.ObtenerTodosAsync();
+            dto.Horarios ??= new List<HorarioSemanalInputDto>();
+            dto.ExcepcionesIniciales ??= new List<ExcepcionHorarioInputDto>();
+            dto.ServiciosIds ??= new List<int>();
+
+            if (!ModelState.IsValid)
             {
-                if (!ModelState.IsValid)
+                TempData["Error"] = PrimerErrorModelState("Verifique los datos ingresados para el peluquero.");
+                return View(dto);
+            }
+
+            string? rutaArchivoNuevo = null;
+            if (fotoArchivo != null && fotoArchivo.Length > 0)
+            {
+                var fotoRes = await ProcesarFotoArchivoAsync(fotoArchivo);
+                if (!fotoRes.Ok)
                 {
-                    TempData["Error"] = "Verifique los datos ingresados.";
-                    return RedirectToAction(nameof(Index));
+                    ModelState.AddModelError(nameof(dto.FotoPerfil), fotoRes.Error!);
+                    TempData["Error"] = fotoRes.Error;
+                    return View(dto);
                 }
-
-                // Validar unicidad de teléfono
-                if (await _peluqueroService.ExisteTelefonoAsync(peluquero.Telefono))
-                {
-                    ModelState.AddModelError("Telefono", "Ya existe un peluquero con este teléfono.");
-                    return RedirectToAction(nameof(Index));
-                }
-
-                // Validar unicidad de email (si se proporcionó)
-                if (!string.IsNullOrEmpty(peluquero.Email) &&
-                    await _peluqueroService.ExisteEmailAsync(peluquero.Email))
-                {
-                    ModelState.AddModelError("Email", "Ya existe un peluquero con este email.");
-                    return RedirectToAction(nameof(Index));
-                }
-
-                await _peluqueroService.CrearAsync(peluquero);
-                TempData["Success"] = "Peluquero creado correctamente";
-                return RedirectToAction(nameof(Index));
+                dto.FotoPerfil = fotoRes.UrlRelativa;
+                rutaArchivoNuevo = fotoRes.RutaFisicaGuardada;
             }
-            catch (Exception ex)
+
+            var res = await _peluqueroService.CrearPeluqueroAsync(dto, ObtenerUsuarioIdActual());
+            if (!res.Succeeded)
             {
-                TempData["Error"] = "Error al crear el peluquero: " + ex.Message;
-                return View(peluquero);
-            }
-        }
-
-        // GET: Peluqueros/Edit/5
-        public async Task<IActionResult> Edit(int? id)
-        {
-            if (id == null)
-            {
-                TempData["Error"] = "ID de peluquero no especificado";
-                return RedirectToAction(nameof(Index));
+                LimpiarArchivoTemporal(rutaArchivoNuevo);
+                var fieldKey = res.FieldErrors.Keys.FirstOrDefault() ?? string.Empty;
+                ModelState.AddModelError(fieldKey, res.Message);
+                TempData["Error"] = res.Message;
+                return View(dto);
             }
 
-            var peluquero = await _peluqueroService.ObtenerPorIdAsync(id.Value);
-            if (peluquero == null)
-            {
-                TempData["Error"] = "Peluquero no encontrado";
-                return RedirectToAction(nameof(Index));
-            }
-
-            return View(peluquero);
-        }
-
-        // POST: Peluqueros/Edit/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Peluquero peluquero)
-        {
-            if (id != peluquero.Id)
-            {
-                TempData["Error"] = "El ID del peluquero no coincide";
-                return RedirectToAction(nameof(Index));
-            }
-
-            try
-            {
-                if (!ModelState.IsValid)
-                {
-                    TempData["Error"] = "Datos inválidos. Corrija e intente nuevamente.";
-                    return View(peluquero);
-                }
-
-                // Validar unicidad de teléfono (excluyendo el actual)
-                if (await _peluqueroService.ExisteTelefonoAsync(peluquero.Telefono, id))
-                {
-                    ModelState.AddModelError("Telefono", "Ya existe otro peluquero con este teléfono.");
-                    return View(peluquero);
-                }
-
-                // Validar unicidad de email (si se proporcionó)
-                if (!string.IsNullOrEmpty(peluquero.Email) &&
-                    await _peluqueroService.ExisteEmailAsync(peluquero.Email, id))
-                {
-                    ModelState.AddModelError("Email", "Ya existe otro peluquero con este email.");
-                    return View(peluquero);
-                }
-
-                await _peluqueroService.ActualizarAsync(peluquero);
-                TempData["Success"] = "Peluquero actualizado correctamente";
-                return RedirectToAction(nameof(Index));
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Error al actualizar el peluquero: " + ex.Message;
-                return View(peluquero);
-            }
-        }
-
-        // GET: Peluqueros/Delete/5
-        public async Task<IActionResult> Delete(int? id)
-        {
-            if (id == null)
-            {
-                TempData["Error"] = "ID de peluquero no especificado";
-                return RedirectToAction(nameof(Index));
-            }
-
-            var peluquero = await _peluqueroService.ObtenerPorIdAsync(id.Value);
-            if (peluquero == null)
-            {
-                TempData["Error"] = "Peluquero no encontrado";
-                return RedirectToAction(nameof(Index));
-            }
-
-            return View(peluquero);
-        }
-
-        // POST: Peluqueros/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id)
-        {
-            try
-            {
-                var peluquero = await _peluqueroService.ObtenerPorIdAsync(id);
-                if (peluquero == null)
-                {
-                    TempData["Error"] = "Peluquero no encontrado";
-                    return RedirectToAction(nameof(Index));
-                }
-
-                await _peluqueroService.EliminarAsync(id);
-                TempData["Success"] = "Peluquero eliminado exitosamente";
-                return RedirectToAction(nameof(Index));
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Error al eliminar el peluquero: " + ex.Message;
-                return RedirectToAction(nameof(Index));
-            }
-        }
-
-        // POST: Peluqueros/CambiarEstado/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CambiarEstado(int id, bool activo)
-        {
-            try
-            {
-                await _peluqueroService.CambiarEstadoAsync(id, activo);
-
-                var estado = activo ? "activado" : "desactivado";
-                TempData["Success"] = $"Peluquero {estado} correctamente";
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Error al cambiar el estado del peluquero: " + ex.Message;
-            }
-
+            TempData["Success"] = res.Message;
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Peluqueros/VerificarTelefono
-        public async Task<JsonResult> VerificarTelefono(string telefono, int id = 0)
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Edit(int? id)
         {
-            try
+            if (id == null || id.Value <= 0)
             {
-                var existe = await _peluqueroService.ExisteTelefonoAsync(telefono, id);
-                return Json(new { existe = existe });
+                TempData["Error"] = "Identificador de peluquero no especificado.";
+                return RedirectToAction(nameof(Index));
             }
-            catch (Exception ex)
+
+            var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(id.Value);
+            if (detalle == null)
             {
-                return Json(new { error = ex.Message });
+                TempData["Error"] = "Peluquero no encontrado.";
+                return RedirectToAction(nameof(Index));
             }
+
+            var serviciosDisp = await CombinarServiciosEditablesAsync(detalle);
+
+            var vm = new PeluqueroEdicionPaginaVm
+            {
+                Peluquero = new PeluqueroEditarDto
+                {
+                    Id = detalle.IdPeluquero,
+                    Nombre = detalle.Nombre,
+                    Apellido = detalle.Apellido,
+                    Dni = detalle.Dni ?? string.Empty,
+                    Telefono = detalle.Telefono ?? string.Empty,
+                    Email = detalle.Email ?? string.Empty,
+                    FotoPerfil = detalle.FotoPerfil,
+                    FechaContratacion = detalle.FechaContratacion,
+                    Descripcion = detalle.Descripcion,
+                    Comision = detalle.Comision,
+                    Especialidad = detalle.Especialidad,
+                    ServiciosIds = detalle.Servicios.Select(s => s.IdServicio).ToList()
+                },
+                EstadoCuenta = detalle.Estado,
+                ServiciosDisponibles = serviciosDisp,
+                Agendas = detalle.Agendas,
+                CantidadTurnosFuturosActivos = detalle.CantidadTurnosFuturosActivos
+            };
+
+            return View(vm);
         }
 
-        // GET: Peluqueros/VerificarEmail
+        private async Task<List<Servicio>> CombinarServiciosEditablesAsync(PeluqueroDetalleVm? detalle)
+        {
+            var activos = await _servicioService.ObtenerTodosAsync();
+            var ids = activos.Select(s => s.Id_servicio).ToHashSet();
+
+            if (detalle != null)
+            {
+                foreach (var asoc in detalle.Servicios)
+                {
+                    if (!ids.Contains(asoc.IdServicio))
+                    {
+                        activos.Add(new Servicio
+                        {
+                            Id_servicio = asoc.IdServicio,
+                            Nombre = $"{asoc.Nombre} (Inactivo)",
+                            Precio = asoc.Precio,
+                            Duracion = asoc.Duracion,
+                            Estado = asoc.Estado
+                        });
+                    }
+                }
+            }
+
+            return activos.OrderBy(s => s.Nombre).ToList();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Edit(int id, PeluqueroEditarDto dto, IFormFile? fotoArchivo = null)
+        {
+            if (id != dto.Id)
+            {
+                TempData["Error"] = "El identificador del peluquero no coincide.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            dto.ServiciosIds ??= new List<int>();
+
+            async Task<IActionResult> DevolverVistaConEstadoAsync(string? errorMsg = null)
+            {
+                if (!string.IsNullOrWhiteSpace(errorMsg))
+                    TempData["Error"] = errorMsg;
+
+                var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(id);
+                var vm = new PeluqueroEdicionPaginaVm
+                {
+                    Peluquero = dto,
+                    EstadoCuenta = detalle?.Estado ?? EstadosRegistro.Activo,
+                    ServiciosDisponibles = await CombinarServiciosEditablesAsync(detalle),
+                    Agendas = detalle?.Agendas ?? new List<AgendaPeluqueroResumenVm>(),
+                    CantidadTurnosFuturosActivos = detalle?.CantidadTurnosFuturosActivos ?? 0
+                };
+                return View(vm);
+            }
+
+            if (!ModelState.IsValid)
+                return await DevolverVistaConEstadoAsync(PrimerErrorModelState("Datos inválidos. Corrija e intente nuevamente."));
+
+            string? rutaArchivoNuevo = null;
+            if (fotoArchivo != null && fotoArchivo.Length > 0)
+            {
+                var fotoRes = await ProcesarFotoArchivoAsync(fotoArchivo);
+                if (!fotoRes.Ok)
+                {
+                    ModelState.AddModelError(nameof(dto.FotoPerfil), fotoRes.Error!);
+                    return await DevolverVistaConEstadoAsync(fotoRes.Error);
+                }
+                dto.FotoPerfil = fotoRes.UrlRelativa;
+                rutaArchivoNuevo = fotoRes.RutaFisicaGuardada;
+            }
+
+            var res = await _peluqueroService.ModificarPeluqueroAsync(dto, ObtenerUsuarioIdActual());
+            if (!res.Succeeded)
+            {
+                LimpiarArchivoTemporal(rutaArchivoNuevo);
+                var fieldKey = res.FieldErrors.Keys.FirstOrDefault() ?? string.Empty;
+                ModelState.AddModelError(fieldKey, res.Message);
+                return await DevolverVistaConEstadoAsync(res.Message);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Details), new { id = dto.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> DarDeBaja(int id)
+        {
+            var res = await _peluqueroService.DarDeBajaPeluqueroAsync(id, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public Task<IActionResult> DeleteConfirmed(int id) => DarDeBaja(id);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> Restablecer(int id)
+        {
+            var res = await _peluqueroService.RestablecerPeluqueroAsync(id, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> CambiarEstado(int id, bool activo)
+        {
+            var res = activo
+                ? await _peluqueroService.RestablecerPeluqueroAsync(id, ObtenerUsuarioIdActual())
+                : await _peluqueroService.DarDeBajaPeluqueroAsync(id, ObtenerUsuarioIdActual());
+
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> CrearAgenda(AgendaCrearDto dto)
+        {
+            dto.Horarios ??= new List<HorarioSemanalInputDto>();
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = PrimerErrorModelState("Verifique los datos de vigencia y horarios de la agenda.");
+                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            }
+
+            var res = await _agendaService.CrearAgendaAsync(dto, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> ModificarAgenda(AgendaEditarDto dto)
+        {
+            dto.Horarios ??= new List<HorarioSemanalInputDto>();
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = PrimerErrorModelState("Verifique los datos modificados de la agenda.");
+                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            }
+
+            var res = await _agendaService.ModificarAgendaAsync(dto, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> RegistrarExcepcion(ExcepcionCrearDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = PrimerErrorModelState("Verifique los campos obligatorios de la excepción horaria.");
+                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            }
+
+            var res = await _agendaService.RegistrarExcepcionHorarioAsync(dto, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> ModificarExcepcion(ExcepcionEditarDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = PrimerErrorModelState("Verifique los datos modificados de la excepción horaria.");
+                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            }
+
+            var res = await _agendaService.ModificarExcepcionHorarioAsync(dto, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> EliminarExcepcion(int idExcepcion, int idPeluquero)
+        {
+            var res = await _agendaService.EliminarExcepcionHorarioAsync(idExcepcion, ObtenerUsuarioIdActual());
+            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
+            return RedirectToAction(nameof(Edit), new { id = idPeluquero });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<JsonResult> VerificarDni(string dni, int id = 0)
+        {
+            var existe = await _peluqueroService.ExisteDniAsync(dni, id);
+            return Json(new { existe });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<JsonResult> VerificarTelefono(string telefono, int id = 0)
+        {
+            var existe = await _peluqueroService.ExisteTelefonoAsync(telefono, id);
+            return Json(new { existe });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
         public async Task<JsonResult> VerificarEmail(string email, int id = 0)
         {
-            try
+            var existe = await _peluqueroService.ExisteEmailAsync(email, id);
+            return Json(new { existe });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<JsonResult> BuscarServicios(string? search = null)
+        {
+            var activos = await _servicioService.ObtenerTodosAsync();
+            if (!string.IsNullOrWhiteSpace(search))
             {
-                var existe = await _peluqueroService.ExisteEmailAsync(email, id);
-                return Json(new { existe = existe });
+                var term = search.Trim().ToLowerInvariant();
+                activos = activos
+                    .Where(s => s.Nombre.ToLowerInvariant().Contains(term) ||
+                                s.Descripcion.ToLowerInvariant().Contains(term))
+                    .ToList();
             }
-            catch (Exception ex)
+
+            return Json(activos.Select(s => new
             {
-                return Json(new { error = ex.Message });
+                id = s.Id_servicio,
+                nombre = s.Nombre,
+                precio = s.Precio,
+                duracion = s.Duracion
+            }));
+        }
+
+        // ==================================================================
+        // PERFIL PERSONAL DEL PELUQUERO AUTENTICADO
+        // ==================================================================
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyPerfilPeluquero)]
+        public async Task<IActionResult> MiPerfil()
+        {
+            var userId = ObtenerUsuarioIdActual();
+            if (!userId.HasValue)
+                return Challenge();
+
+            var perfil = await _peluqueroService.ObtenerMiPerfilAsync(userId.Value);
+            if (perfil == null)
+                return Forbid();
+
+            return View(perfil);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyPerfilPeluquero)]
+        public async Task<IActionResult> EditarMiPerfil(
+            [FromForm] PeluqueroPerfilEditarDto dto,
+            IFormFile? fotoArchivo = null)
+        {
+            var userId = ObtenerUsuarioIdActual();
+            if (!userId.HasValue)
+                return Challenge();
+
+            async Task<IActionResult> DevolverVistaPerfilAsync(string? errorMsg)
+            {
+                if (!string.IsNullOrWhiteSpace(errorMsg))
+                    TempData["Error"] = errorMsg;
+
+                var actual = await _peluqueroService.ObtenerMiPerfilAsync(userId.Value);
+                if (actual == null)
+                    return Forbid();
+
+                actual.DatosPersonales = dto;
+                return View("MiPerfil", actual);
             }
+
+            if (!ModelState.IsValid)
+                return await DevolverVistaPerfilAsync(PrimerErrorModelState("Verifique los datos personales ingresados."));
+
+            string? rutaArchivoNuevo = null;
+            if (fotoArchivo != null && fotoArchivo.Length > 0)
+            {
+                var fotoRes = await ProcesarFotoArchivoAsync(fotoArchivo);
+                if (!fotoRes.Ok)
+                {
+                    ModelState.AddModelError(nameof(dto.FotoPerfil), fotoRes.Error!);
+                    return await DevolverVistaPerfilAsync(fotoRes.Error);
+                }
+                dto.FotoPerfil = fotoRes.UrlRelativa;
+                rutaArchivoNuevo = fotoRes.RutaFisicaGuardada;
+            }
+
+            var res = await _peluqueroService.ModificarMiPerfilAsync(userId.Value, dto);
+            if (!res.Succeeded)
+            {
+                LimpiarArchivoTemporal(rutaArchivoNuevo);
+                var fieldKey = res.FieldErrors.Keys.FirstOrDefault() ?? string.Empty;
+                ModelState.AddModelError(fieldKey, res.Message);
+                return await DevolverVistaPerfilAsync(res.Message);
+            }
+
+            if (res.Data != null)
+            {
+                await _signInManager.RefreshSignInAsync(res.Data);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(MiPerfil));
         }
     }
 }

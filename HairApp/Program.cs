@@ -51,8 +51,14 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(PermisosSistema.PolicyGestionInventario, policy =>
         policy.Requirements.Add(new GestionInventarioRequirement()));
+    options.AddPolicy(PoliticasPeluqueros.PolicyGestionPeluqueros, policy =>
+        policy.Requirements.Add(new GestionPeluquerosRequirement()));
+    options.AddPolicy(PoliticasPeluqueros.PolicyPerfilPeluquero, policy =>
+        policy.Requirements.Add(new PerfilPeluqueroRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, GestionInventarioHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, GestionPeluquerosHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, PerfilPeluqueroHandler>();
 
 // Agregar soporte para controladores con vistas
 builder.Services.AddControllersWithViews();
@@ -70,6 +76,7 @@ builder.Services.AddScoped<EquipamientoService>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<ServicioService>();
 builder.Services.AddScoped<PromocionService>();
+builder.Services.AddScoped<AgendaPeluqueroService>();
 builder.Services.AddScoped<PeluqueroService>();
 
 

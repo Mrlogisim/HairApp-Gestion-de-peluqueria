@@ -1,0 +1,231 @@
+@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model PeluqueroMiPerfilVm
+
+@{
+    ViewData["Title"] = "Mi Perfil - Peluquero";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var esActivo = Model.Estado == EstadosRegistro.Activo;
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3">
+            @if (!string.IsNullOrWhiteSpace(Model.DatosPersonales.FotoPerfil))
+            {
+                <img src="@Model.DatosPersonales.FotoPerfil" alt="Mi foto de perfil"
+                     class="rounded-circle object-fit-cover border" style="width:64px;height:64px;" />
+            }
+            else
+            {
+                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+                     style="width:64px;height:64px;font-size:1.5rem;">
+                    <i class="bi bi-person-badge"></i>
+                </div>
+            }
+            <div>
+                <h2 class="fw-bold text-primary mb-1">Mi Perfil Profesional</h2>
+                <span class="badge @(esActivo ? "bg-success" : "bg-secondary")">@Model.Estado</span>
+            </div>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        @* Edición controlada exclusivamente de datos personales permitidos *@
+        <div class="col-md-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white fw-bold">
+                    <i class="bi bi-pencil me-2"></i>Mis Datos Personales (Editables)
+                </div>
+                <div class="card-body">
+                    <form asp-action="EditarMiPerfil" method="post" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+
+                        @if (!ViewData.ModelState.IsValid)
+                        {
+                            <div asp-validation-summary="All" class="alert alert-danger"></div>
+                        }
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Nombre *</label>
+                                <input type="text" name="Nombre" value="@Model.DatosPersonales.Nombre" class="form-control" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Apellido *</label>
+                                <input type="text" name="Apellido" value="@Model.DatosPersonales.Apellido" class="form-control" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Teléfono *</label>
+                                <input type="text" name="Telefono" value="@Model.DatosPersonales.Telefono" class="form-control" required maxlength="30" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Correo electrónico *</label>
+                                <input type="email" name="Email" value="@Model.DatosPersonales.Email" class="form-control" required maxlength="254" />
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">Foto de perfil (archivo opcional)</label>
+                                <input type="file" name="fotoArchivo" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                                <input type="hidden" name="FotoPerfil" value="@Model.DatosPersonales.FotoPerfil" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle me-1"></i>Actualizar Mis Datos
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @* Información laboral en solo consulta *@
+        <div class="col-md-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-light fw-bold">
+                    <i class="bi bi-briefcase me-2"></i>Información Laboral (Solo Lectura)
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">DNI</dt>
+                        <dd class="col-sm-7">@(Model.Dni ?? "-")</dd>
+
+                        <dt class="col-sm-5">Fecha contratación</dt>
+                        <dd class="col-sm-7">@(Model.FechaContratacion?.ToString("dd/MM/yyyy") ?? "-")</dd>
+
+                        <dt class="col-sm-5">Comisión</dt>
+                        <dd class="col-sm-7">@Model.Comision.ToString("N2")%</dd>
+
+                        <dt class="col-sm-5">Especialidad</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Especialidad) ? "-" : Model.Especialidad)</dd>
+
+                        <dt class="col-sm-5">Descripción</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Descripcion) ? "-" : Model.Descripcion)</dd>
+                    </dl>
+                    <hr />
+                    <small class="text-muted">
+                        Los datos laborales, servicios habilitados y agendas son administrados por la administración del salón.
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Servicios habilitados (solo lectura) *@
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-scissors me-2"></i>Servicios que Realizo (@Model.Servicios.Count)
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Servicios.Any())
+            {
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Servicio</th>
+                            <th>Duración</th>
+                            <th>Precio</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var srv in Model.Servicios)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@srv.Nombre</td>
+                                <td>@srv.Duracion min</td>
+                                <td>$@srv.Precio.ToString("N2")</td>
+                                <td><span class="badge @(srv.Estado == EstadosRegistro.Activo ? "bg-success" : "bg-secondary")">@srv.Estado</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="p-3 text-muted small">Aún no tienes servicios asociados.</div>
+            }
+        </div>
+    </div>
+
+    @* Agenda semanal y excepciones (solo lectura) *@
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-calendar-week me-2"></i>Mi Agenda Semanal y Excepciones
+        </div>
+        <div class="card-body">
+            @if (Model.Agendas.Any())
+            {
+                foreach (var ag in Model.Agendas)
+                {
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong>Agenda #@ag.IdAgenda (@ag.FechaDesde.ToString("dd/MM/yyyy") - @(ag.FechaHasta?.ToString("dd/MM/yyyy") ?? "Abierta"))</strong>
+                            <div>
+                                <span class="badge @(ag.Estado == EstadosRegistro.Activo ? "bg-success" : "bg-secondary")">@ag.Estado</span>
+                                @if (ag.EstaVigenteHoy)
+                                {
+                                    <span class="badge bg-primary ms-1">Vigente</span>
+                                }
+                            </div>
+                        </div>
+
+                        @if (ag.HorariosSemanales.Any())
+                        {
+                            <table class="table table-sm table-bordered mb-2">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Día</th>
+                                        <th>Tipo</th>
+                                        <th>Horario</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var h in ag.HorariosSemanales)
+                                    {
+                                        <tr>
+                                            <td>@h.DiaNombre</td>
+                                            <td>@h.TipoTurno</td>
+                                            <td>@h.HoraInicio.ToString("HH:mm") - @h.HoraFin.ToString("HH:mm")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+
+                        @if (ag.Excepciones.Any())
+                        {
+                            <div class="small fw-semibold text-muted mt-2">Excepciones horarias:</div>
+                            <ul class="small mb-0">
+                                @foreach (var ex in ag.Excepciones)
+                                {
+                                    <li>@ex.FechaDesdeLocal.ToString("dd/MM/yyyy HH:mm") — @ex.FechaHastaLocal.ToString("dd/MM/yyyy HH:mm"): <strong>@ex.Motivo</strong></li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="text-muted small mb-0">No registras agendas configuradas actualmente.</p>
+            }
+        </div>
+    </div>
+</div>
