@@ -69,23 +69,25 @@ namespace HairApp.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [EmailAddress]
+            [Required(ErrorMessage = "Ingresá tu correo electrónico.")]
+            [EmailAddress(ErrorMessage = "Ingresá un correo electrónico válido.")]
+            [Display(Name = "Correo electrónico")]
             public string Email { get; set; }
 
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
+            [Required(ErrorMessage = "Ingresá tu contraseña.")]
             [DataType(DataType.Password)]
+            [Display(Name = "Contraseña")]
             public string Password { get; set; }
 
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Display(Name = "Remember me?")]
+            [Display(Name = "Recordar sesión")]
             public bool RememberMe { get; set; }
         }
 
@@ -217,7 +219,7 @@ namespace HairApp.Areas.Identity.Pages.Account
                             ResultadosAuditoria.Error,
                             $"Credenciales inválidas al iniciar sesión (Usuario #{usuario.Id}).");
                     }
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                    ModelState.AddModelError(string.Empty, "Correo electrónico o contraseña incorrectos.");
                     return Page();
                 }
             }

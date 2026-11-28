@@ -2,57 +2,157 @@
 @model RegisterModel
 @{
     ViewData["Title"] = "Registro";
-    Layout = "~/Views/Shared/_AuthLayout.cshtml"; // 👈 nuevo layout
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
 }
 
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-6 col-lg-4">
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
-                    <h1 class="text-center mb-4">Registrarse</h1>
-                    <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post">
-                        <h2 class="h6 text-center text-muted mb-3">Crear una nueva cuenta.</h2>
-                        <hr />
-                        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-                        <div class="form-floating mb-3">
-                            <input asp-for="Input.Nombre" class="form-control" autocomplete="given-name" aria-required="true" placeholder="Nombre" />
-                            <label asp-for="Input.Nombre">Nombre</label>
-                            <span asp-validation-for="Input.Nombre" class="text-danger"></span>
-                        </div>
-                        <div class="form-floating mb-3">
-                            <input asp-for="Input.Apellido" class="form-control" autocomplete="family-name" aria-required="true" placeholder="Apellido" />
-                            <label asp-for="Input.Apellido">Apellido</label>
-                            <span asp-validation-for="Input.Apellido" class="text-danger"></span>
-                        </div>
-                        <div class="form-floating mb-3">
-                            <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                            <label asp-for="Input.Email">Email</label>
-                            <span asp-validation-for="Input.Email" class="text-danger"></span>
-                        </div>
-                        <div class="form-floating mb-3">
-                            <input asp-for="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                            <label asp-for="Input.Password">Password</label>
-                            <span asp-validation-for="Input.Password" class="text-danger"></span>
-                        </div>
-                        <div class="form-floating mb-3">
-                            <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
-                            <label asp-for="Input.ConfirmPassword">Confirm Password</label>
-                            <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
-                        </div>
-                        <button id="registerSubmit" type="submit" class="w-100 btn btn-lg btn-primary">Registrarse</button>
-                    </form>
-
-                    <!-- Footer -->
-                    <hr class="mt-4 mb-3" />
-                    <footer class="text-center">
-                        <small class="text-muted">&copy; 2025 - HairApp - Privacy</small>
-                    </footer>
-                </div>
+<section class="auth-split" aria-label="Registro de cuenta en HairApp">
+    <aside class="auth-brand-panel" aria-label="Identidad de HairApp">
+        <div class="auth-brand-mark">
+            <span class="auth-brand-badge" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <line x1="20" y1="4" x2="8.12" y2="15.88" />
+                    <line x1="14.47" y1="14.48" x2="20" y2="20" />
+                    <line x1="8.12" y1="8.12" x2="12" y2="12" />
+                </svg>
+            </span>
+            <div>
+                <span class="auth-brand-title">HairApp</span>
+                <span class="auth-brand-tag">Gestión de Peluquería</span>
             </div>
         </div>
+
+        <div class="auth-brand-copy">
+            <span class="auth-brand-kicker">Nueva Cuenta</span>
+            <h2 class="auth-brand-headline">Tu espacio personal para gestionar turnos y atención.</h2>
+            <p class="auth-brand-subtext">
+                Registrate en segundos con tus datos básicos para acceder a la plataforma del salón.
+            </p>
+        </div>
+
+        <ul class="auth-brand-highlights">
+            <li><i class="bi bi-person-check" aria-hidden="true"></i><span>Alta rápida con verificación segura</span></li>
+            <li><i class="bi bi-scissors" aria-hidden="true"></i><span>Acceso a servicios y profesionales del salón</span></li>
+            <li><i class="bi bi-lock" aria-hidden="true"></i><span>Credenciales protegidas con ASP.NET Core Identity</span></li>
+        </ul>
+    </aside>
+
+    <div class="auth-form-panel auth-form-panel--compact">
+        <div class="auth-mobile-brand">
+            <span class="auth-brand-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <line x1="20" y1="4" x2="8.12" y2="15.88" />
+                    <line x1="14.47" y1="14.48" x2="20" y2="20" />
+                    <line x1="8.12" y1="8.12" x2="12" y2="12" />
+                </svg>
+            </span>
+            <div>
+                <span class="auth-mobile-brand-name">HairApp</span>
+                <span class="auth-mobile-brand-sub">Gestión de Peluquería</span>
+            </div>
+        </div>
+
+        <header class="auth-header">
+            <h1 class="auth-title">Crear una cuenta</h1>
+            <p class="auth-subtitle">Completá tus datos para registrarte en HairApp.</p>
+        </header>
+
+        <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="auth-validation-summary" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <div class="auth-field mb-0">
+                        <label asp-for="Input.Nombre" class="auth-label">Nombre</label>
+                        <div class="auth-input-group">
+                            <i class="bi bi-person auth-input-icon" aria-hidden="true"></i>
+                            <input asp-for="Input.Nombre" class="auth-input" autocomplete="given-name" aria-required="true" placeholder="Tu nombre" />
+                        </div>
+                        <span asp-validation-for="Input.Nombre" class="auth-field-error"></span>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="auth-field mb-0">
+                        <label asp-for="Input.Apellido" class="auth-label">Apellido</label>
+                        <div class="auth-input-group">
+                            <i class="bi bi-person auth-input-icon" aria-hidden="true"></i>
+                            <input asp-for="Input.Apellido" class="auth-input" autocomplete="family-name" aria-required="true" placeholder="Tu apellido" />
+                        </div>
+                        <span asp-validation-for="Input.Apellido" class="auth-field-error"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="auth-field mt-3">
+                <label asp-for="Input.Email" class="auth-label">Correo electrónico</label>
+                <div class="auth-input-group">
+                    <i class="bi bi-envelope auth-input-icon" aria-hidden="true"></i>
+                    <input asp-for="Input.Email" class="auth-input" autocomplete="username" aria-required="true" placeholder="nombre@ejemplo.com" />
+                </div>
+                <span asp-validation-for="Input.Email" class="auth-field-error"></span>
+            </div>
+
+            <div class="auth-field">
+                <label asp-for="Input.Password" class="auth-label">Contraseña</label>
+                <div class="auth-input-group">
+                    <i class="bi bi-lock auth-input-icon" aria-hidden="true"></i>
+                    <input asp-for="Input.Password"
+                           id="Input_Password"
+                           class="auth-input auth-input--with-toggle"
+                           autocomplete="new-password"
+                           aria-required="true"
+                           placeholder="Mínimo 6 caracteres" />
+                    <button type="button"
+                            class="auth-pwd-toggle"
+                            data-password-toggle="Input_Password"
+                            aria-label="Mostrar contraseña"
+                            aria-pressed="false">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="Input.Password" class="auth-field-error"></span>
+            </div>
+
+            <div class="auth-field">
+                <label asp-for="Input.ConfirmPassword" class="auth-label">Confirmar contraseña</label>
+                <div class="auth-input-group">
+                    <i class="bi bi-lock-fill auth-input-icon" aria-hidden="true"></i>
+                    <input asp-for="Input.ConfirmPassword"
+                           id="Input_ConfirmPassword"
+                           class="auth-input auth-input--with-toggle"
+                           autocomplete="new-password"
+                           aria-required="true"
+                           placeholder="Repetí tu contraseña" />
+                    <button type="button"
+                            class="auth-pwd-toggle"
+                            data-password-toggle="Input_ConfirmPassword"
+                            aria-label="Mostrar contraseña"
+                            aria-pressed="false">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <span asp-validation-for="Input.ConfirmPassword" class="auth-field-error"></span>
+            </div>
+
+            <button id="registerSubmit" type="submit" class="btn auth-btn-primary w-100 mt-2">
+                <span>Registrarse</span>
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+
+            <div class="auth-divider" role="separator"></div>
+
+            <div class="auth-links-footer">
+                <p>
+                    ¿Ya tenés una cuenta?
+                    <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl" class="auth-link">Iniciar sesión</a>
+                </p>
+            </div>
+        </form>
     </div>
-</div>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

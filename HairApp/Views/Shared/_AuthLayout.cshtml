@@ -6,30 +6,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - HairApp</title>
 
-    <!-- Bootstrap -->
+    <!-- Bootstrap & Bootstrap Icons -->
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
 
-    <!-- Estilos -->
-    @* <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" /> *@
-
-    
+    <!-- Estilos dedicados de autenticación -->
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 </head>
-<body>
+<body class="auth-body">
+    <main class="auth-shell" role="main">
+        @RenderBody()
+    </main>
 
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <div class="auth-logo">HairApp</div>
-            @RenderBody()
-        </div>
-    </div>
-
-    <footer>
-        &copy; 2026 - HairApp - Todos los derechos reservados
+    <footer class="auth-footer">
+        <span>&copy; 2026 HairApp &middot; Sistema de Gestión de Peluquerías</span>
     </footer>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/auth.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
