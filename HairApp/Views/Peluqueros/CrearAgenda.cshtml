@@ -1,0 +1,19 @@
+@using HairApp.Models.ViewModels
+@model AgendaFormularioVm
+
+@{
+    ViewData["Title"] = $"Nueva Agenda - {Model.NombrePeluquero}";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+}
+
+<div class="pel-page">
+    <partial name="_AgendaEditorForm" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/peluqueros.js" asp-append-version="true"></script>
+}

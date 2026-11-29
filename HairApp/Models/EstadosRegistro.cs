@@ -192,4 +192,30 @@ namespace HairApp.Models
 
         public static short DesdeDayOfWeek(DayOfWeek dow) => dow == DayOfWeek.Sunday ? Domingo : (short)dow;
     }
+
+    public static class SituacionTemporalAgenda
+    {
+        public const string Programada = "Programada";
+        public const string Vigente = "Vigente";
+        public const string Finalizada = "Finalizada";
+        public const string Inactiva = "Inactiva";
+
+        public static string Calcular(
+            string? estadoAlmacenado,
+            DateOnly fechaDesde,
+            DateOnly? fechaHasta,
+            DateOnly hoyLocal)
+        {
+            if (!string.Equals(estadoAlmacenado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
+                return Inactiva;
+
+            if (fechaDesde > hoyLocal)
+                return Programada;
+
+            if (fechaHasta.HasValue && fechaHasta.Value < hoyLocal)
+                return Finalizada;
+
+            return Vigente;
+        }
+    }
 }

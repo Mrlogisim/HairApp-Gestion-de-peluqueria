@@ -206,7 +206,6 @@ namespace HairApp.Tests
                 Estado = EstadosRegistro.Activo,
                 FechaContratacion = hoy.AddDays(-10),
                 Comision = 35.5m,
-                Especialidad = "Colorimetría y cortes",
                 Descripcion = "Especialista senior",
                 ServiciosIds = new List<int>(),
                 AgendaFechaDesde = hoy,
@@ -290,7 +289,7 @@ namespace HairApp.Tests
         }
 
         [Fact]
-        public async Task Prueba02_ServiciosPeluqueroBusquedaEspecialidadYIntegridadTurnos()
+        public async Task Prueba02_ServiciosPeluqueroBusquedaYIntegridadTurnos()
         {
             using var scope = _fixture.CreateScope();
             var ctx = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -316,7 +315,6 @@ namespace HairApp.Tests
                 Password = "HairAppPass#2026",
                 ConfirmPassword = "HairAppPass#2026",
                 Comision = 40m,
-                Especialidad = "Colorimetría y cortes masculinos", // solo texto descriptivo
                 AgendaFechaDesde = hoy,
                 AgendaFechaHasta = hoy.AddMonths(6),
                 Horarios = HorarioLunesDefault()
@@ -324,7 +322,7 @@ namespace HairApp.Tests
             Assert.True(alta.Succeeded, alta.Message);
             var pel = alta.Data!;
 
-            // Especialidad descriptiva NO habilita para turnos sin PeluqueroServicio
+            // Sin PeluqueroServicio, el peluquero NO queda habilitado para turnos
             Assert.Empty(await pelSvc.ObtenerPeluquerosPorServicioAsync(srvColor.Id_servicio));
 
             // Rechazo de duplicados en entrada o servicios inactivos/inexistentes
@@ -525,6 +523,45 @@ namespace HairApp.Tests
             Assert.Contains(habManiana, p => p.IdPeluquero == pel.Id);
             var habTardeExc = await pelSvc.ObtenerPeluquerosHabilitadosParaServicioYHorarioAsync(srv.Id_servicio, lunes2, new TimeOnly(16, 30), new TimeOnly(17, 30));
             Assert.DoesNotContain(habTardeExc, p => p.IdPeluquero == pel.Id);
+
+            // Garantía 1:N Peluquero -> AgendaPeluquero: múltiples agendas para un mismo peluquero
+            // 1) Agenda inactiva histórica + 2) Segunda agenda activa en período futuro no solapado
+            var agendaInactiva = await agendaSvc.CrearAgendaAsync(new AgendaCrearDto
+            {
+                IdPeluquero = pel.Id,
+                FechaDesde = lunesBase.AddDays(-60),
+                FechaHasta = lunesBase.AddDays(-1),
+                Estado = EstadosRegistro.Inactivo,
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId);
+            Assert.True(agendaInactiva.Succeeded, agendaInactiva.Message);
+
+            var segundaActivaDesde = finAgenda.AddDays(16); // agenda #1 termina en finAgenda.AddDays(15)
+            var segundaActivaHasta = finAgenda.AddDays(45);
+            var agenda2Activa = await agendaSvc.CrearAgendaAsync(new AgendaCrearDto
+            {
+                IdPeluquero = pel.Id,
+                FechaDesde = segundaActivaDesde,
+                FechaHasta = segundaActivaHasta,
+                Estado = EstadosRegistro.Activo,
+                Horarios =
+                [
+                    new HorarioSemanalInputDto { DiaSemana = DiasSemanaIso.Miercoles, TipoTurno = TiposTurnoHorario.Maniana, HoraInicio = new TimeOnly(9, 0), HoraFin = new TimeOnly(13, 0) }
+                ]
+            }, _fixture.AdminUserId);
+            Assert.True(agenda2Activa.Succeeded, agenda2Activa.Message);
+
+            var todasAgendas = await agendaSvc.ObtenerAgendaPeluqueroAsync(pel.Id);
+            Assert.Equal(3, todasAgendas.Count);
+            Assert.Equal(2, todasAgendas.Count(a => a.Estado == EstadosRegistro.Activo));
+
+            var miercolesAgenda2 = segundaActivaDesde;
+            while (miercolesAgenda2.DayOfWeek != DayOfWeek.Wednesday)
+                miercolesAgenda2 = miercolesAgenda2.AddDays(1);
+
+            var dispAgenda2 = await agendaSvc.VerificarDisponibilidadAgendaAsync(pel.Id, miercolesAgenda2, new TimeOnly(10, 0), new TimeOnly(11, 0));
+            Assert.True(dispAgenda2.EstaDisponible, dispAgenda2.MotivoNoDisponible);
+            Assert.Equal(agenda2Activa.Data!.IdAgenda, dispAgenda2.IdAgendaAplicable);
         }
 
         [Fact]
@@ -605,8 +642,7 @@ namespace HairApp.Tests
             Assert.Contains("Restablecimiento", acciones);
         }
 
-        [Fact]
-        public async Task Prueba05_IntegracionHttpReal_SeguridadLoginPerfilPropioYAntiOverposting()
+        private static WebApplication CrearServidorHttpPrueba()
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             string? hairAppDir = null;
@@ -660,12 +696,55 @@ namespace HairApp.Tests
                 .AddApplicationPart(typeof(PeluquerosController).Assembly);
             builder.Services.AddRazorPages();
 
-            await using var app = builder.Build();
+            var app = builder.Build();
+            app.UseStaticFiles();
             app.UseRouting();
             app.UseAuthentication();
             app.UseAuthorization();
             app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
             app.MapRazorPages();
+            return app;
+        }
+
+        private static HttpClient CrearClienteHttp(string baseAddress) =>
+            new(new HttpClientHandler
+            {
+                UseCookies = true,
+                CookieContainer = new CookieContainer(),
+                AllowAutoRedirect = false
+            })
+            {
+                BaseAddress = new Uri(baseAddress)
+            };
+
+        private static string ExtraerTokenAntiforgery(string html)
+        {
+            var m = Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
+            if (!m.Success)
+                m = Regex.Match(html, @"value=""([^""]+)""[^>]*name=""__RequestVerificationToken""");
+            Assert.True(m.Success, "No se encontró __RequestVerificationToken en el HTML recibido.");
+            return m.Groups[1].Value;
+        }
+
+        private static async Task<HttpResponseMessage> LoginHttpAsync(HttpClient c, string email, string password)
+        {
+            var getLogin = await c.GetAsync("/Identity/Account/Login");
+            Assert.Equal(HttpStatusCode.OK, getLogin.StatusCode);
+            var token = ExtraerTokenAntiforgery(await getLogin.Content.ReadAsStringAsync());
+
+            return await c.PostAsync("/Identity/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Input.Email"] = email,
+                ["Input.Password"] = password,
+                ["Input.RememberMe"] = "false",
+                ["__RequestVerificationToken"] = token
+            }));
+        }
+
+        [Fact]
+        public async Task Prueba05_IntegracionHttpReal_SeguridadLoginPerfilPropioYAntiOverposting()
+        {
+            await using var app = CrearServidorHttpPrueba();
 
             int srvId1;
             using (var scope = app.Services.CreateScope())
@@ -712,40 +791,9 @@ namespace HairApp.Tests
                 var address = app.Services.GetRequiredService<IServer>().Features
                     .Get<IServerAddressesFeature>()!.Addresses.First();
 
-                static HttpClient CrearCliente(string baseAddress) =>
-                    new(new HttpClientHandler
-                    {
-                        UseCookies = true,
-                        CookieContainer = new CookieContainer(),
-                        AllowAutoRedirect = false
-                    })
-                    {
-                        BaseAddress = new Uri(baseAddress)
-                    };
-
-                static string ExtraerToken(string html)
-                {
-                    var m = Regex.Match(html, @"name=""__RequestVerificationToken""[^>]*value=""([^""]+)""");
-                    if (!m.Success)
-                        m = Regex.Match(html, @"value=""([^""]+)""[^>]*name=""__RequestVerificationToken""");
-                    Assert.True(m.Success, "No se encontró __RequestVerificationToken en el HTML recibido.");
-                    return m.Groups[1].Value;
-                }
-
-                async Task<HttpResponseMessage> LoginAsync(HttpClient c, string email, string password)
-                {
-                    var getLogin = await c.GetAsync("/Identity/Account/Login");
-                    Assert.Equal(HttpStatusCode.OK, getLogin.StatusCode);
-                    var token = ExtraerToken(await getLogin.Content.ReadAsStringAsync());
-
-                    return await c.PostAsync("/Identity/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["Input.Email"] = email,
-                        ["Input.Password"] = password,
-                        ["Input.RememberMe"] = "false",
-                        ["__RequestVerificationToken"] = token
-                    }));
-                }
+                static HttpClient CrearCliente(string baseAddress) => CrearClienteHttp(baseAddress);
+                static string ExtraerToken(string html) => ExtraerTokenAntiforgery(html);
+                static Task<HttpResponseMessage> LoginAsync(HttpClient c, string email, string password) => LoginHttpAsync(c, email, password);
 
                 // 1. Anónimo y Cliente no acceden a Peluqueros ni MiPerfil
                 using (var anon = CrearCliente(address))
@@ -796,7 +844,6 @@ namespace HairApp.Tests
                             new("Estado", EstadosRegistro.Activo),
                             new("FechaContratacion", hoyStr),
                             new("Comision", "30"),
-                            new("Especialidad", "General"),
                             new("ServiciosIds", srvId1.ToString()),
                             new("AgendaFechaDesde", hoyStr),
                             new("AgendaFechaHasta", finStr),
@@ -939,6 +986,672 @@ namespace HairApp.Tests
             finally
             {
                 await app.StopAsync();
+            }
+        }
+
+        [Fact]
+        public async Task Prueba06_ReglasAgendaSituacionTemporalVacacionesYDisponibilidadEfectiva()
+        {
+            using var scope = _fixture.CreateScope();
+            var ctx = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var pelSvc = scope.ServiceProvider.GetRequiredService<PeluqueroService>();
+            var agendaSvc = scope.ServiceProvider.GetRequiredService<AgendaPeluqueroService>();
+            var srvSvc = scope.ServiceProvider.GetRequiredService<ServicioService>();
+
+            var srvCorte30 = (await srvSvc.CrearConAsociacionesAsync(
+                new Servicio { Nombre = "Corte 30 P06", Descripcion = "C30", Precio = 10000m, Duracion = 30 }, null, null)).Data!;
+            var srvPeinado45 = (await srvSvc.CrearConAsociacionesAsync(
+                new Servicio { Nombre = "Peinado 45 P06", Descripcion = "P45", Precio = 14000m, Duracion = 45 }, null, null)).Data!;
+
+            var hoyLocal = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow));
+
+            // 1. Rechazo de agenda nueva en fecha pasada y sin fecha final
+            var altaPasada = await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Invalido",
+                Apellido = "Pasada",
+                Dni = "36000001",
+                Telefono = "1170000001",
+                Email = "pasada.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 30m,
+                AgendaFechaDesde = hoyLocal.AddDays(-1),
+                AgendaFechaHasta = hoyLocal.AddDays(10),
+                Horarios = HorarioLunesDefault()
+            });
+            Assert.False(altaPasada.Succeeded);
+
+            var altaSinFin = await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Invalido",
+                Apellido = "SinFin",
+                Dni = "36000002",
+                Telefono = "1170000002",
+                Email = "sinfin.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 30m,
+                AgendaFechaDesde = hoyLocal,
+                AgendaFechaHasta = null,
+                Horarios = HorarioLunesDefault()
+            });
+            Assert.False(altaSinFin.Succeeded);
+
+            // 2. Agenda de un solo día + validación duración máxima de un año calendario
+            var diaUnico = hoyLocal.AddDays(30);
+            var alta1Dia = await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Valentina",
+                Apellido = "UnDia",
+                Dni = "36000003",
+                Telefono = "1170000003",
+                Email = "valentina.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 35m,
+                ServiciosIds = [srvCorte30.Id_servicio],
+                AgendaFechaDesde = diaUnico,
+                AgendaFechaHasta = diaUnico,
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId);
+            Assert.True(alta1Dia.Succeeded, alta1Dia.Message);
+            var valId = alta1Dia.Data!.Id;
+
+            var inicioAnual = hoyLocal.AddDays(40);
+            var masDeUnAnio = await agendaSvc.CrearAgendaAsync(new AgendaCrearDto
+            {
+                IdPeluquero = valId,
+                FechaDesde = inicioAnual,
+                FechaHasta = inicioAnual.AddYears(1).AddDays(1),
+                Estado = EstadosRegistro.Activo,
+                Horarios = HorarioLunesDefault()
+            });
+            Assert.False(masDeUnAnio.Succeeded);
+
+            var unAnioExacto = await agendaSvc.CrearAgendaAsync(new AgendaCrearDto
+            {
+                IdPeluquero = valId,
+                FechaDesde = inicioAnual,
+                FechaHasta = inicioAnual.AddYears(1),
+                Estado = EstadosRegistro.Activo,
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId);
+            Assert.True(unAnioExacto.Succeeded, unAnioExacto.Message);
+
+            // 3. Cuatro situaciones temporales (Vigente, Programada, Finalizada, Inactiva) + edición de agenda iniciada en el pasado + legacy sin FechaHasta
+            var lucia = (await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Lucía",
+                Apellido = "Estados",
+                Dni = "36000004",
+                Telefono = "1170000004",
+                Email = "lucia.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 40m,
+                ServiciosIds = [srvCorte30.Id_servicio],
+                AgendaFechaDesde = hoyLocal.AddDays(60),
+                AgendaFechaHasta = hoyLocal.AddDays(70),
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId)).Data!;
+
+            var agVigentePasada = new AgendaPeluquero
+            {
+                IdPeluquero = lucia.Id,
+                FechaDesde = hoyLocal.AddDays(-10),
+                FechaHasta = hoyLocal.AddDays(20),
+                Estado = EstadosRegistro.Activo
+            };
+            var agFinalizada = new AgendaPeluquero
+            {
+                IdPeluquero = lucia.Id,
+                FechaDesde = hoyLocal.AddDays(-40),
+                FechaHasta = hoyLocal.AddDays(-20),
+                Estado = EstadosRegistro.Activo
+            };
+            var agInactiva = new AgendaPeluquero
+            {
+                IdPeluquero = lucia.Id,
+                FechaDesde = hoyLocal.AddDays(80),
+                FechaHasta = hoyLocal.AddDays(90),
+                Estado = EstadosRegistro.Inactivo
+            };
+            ctx.AgendasPeluquero.AddRange(agVigentePasada, agFinalizada, agInactiva);
+            await ctx.SaveChangesAsync();
+
+            var hExistente = new HorarioSemanalDetalle
+            {
+                IdAgenda = agVigentePasada.IdAgenda,
+                DiaSemana = DiasSemanaIso.Martes,
+                TipoTurno = TiposTurnoHorario.Maniana,
+                HoraInicio = new TimeOnly(8, 0),
+                HoraFin = new TimeOnly(12, 0)
+            };
+            ctx.HorariosSemanalDetalle.Add(hExistente);
+            await ctx.SaveChangesAsync();
+
+            var agendasLucia = await agendaSvc.ObtenerAgendaPeluqueroAsync(lucia.Id);
+            Assert.Contains(agendasLucia, a => a.SituacionTemporal == SituacionTemporalAgenda.Vigente);
+            Assert.Contains(agendasLucia, a => a.SituacionTemporal == SituacionTemporalAgenda.Programada);
+            Assert.Contains(agendasLucia, a => a.SituacionTemporal == SituacionTemporalAgenda.Finalizada);
+            Assert.Contains(agendasLucia, a => a.SituacionTemporal == SituacionTemporalAgenda.Inactiva);
+
+            var editVigentePasada = await agendaSvc.ModificarAgendaAsync(new AgendaEditarDto
+            {
+                IdAgenda = agVigentePasada.IdAgenda,
+                IdPeluquero = lucia.Id,
+                FechaDesde = agVigentePasada.FechaDesde,
+                FechaHasta = hoyLocal.AddDays(22),
+                Estado = EstadosRegistro.Activo,
+                Horarios =
+                [
+                    new HorarioSemanalInputDto { IdHorarioDetalle = hExistente.IdHorarioDetalle, DiaSemana = DiasSemanaIso.Martes, TipoTurno = TiposTurnoHorario.Maniana, HoraInicio = new TimeOnly(8, 0), HoraFin = new TimeOnly(12, 0) },
+                    new HorarioSemanalInputDto { IdHorarioDetalle = 0, DiaSemana = DiasSemanaIso.Miercoles, TipoTurno = TiposTurnoHorario.Tarde, HoraInicio = new TimeOnly(14, 0), HoraFin = new TimeOnly(18, 0) }
+                ]
+            }, _fixture.AdminUserId);
+            Assert.True(editVigentePasada.Succeeded, editVigentePasada.Message);
+            Assert.True(await ctx.HorariosSemanalDetalle.AnyAsync(h => h.IdHorarioDetalle == hExistente.IdHorarioDetalle));
+
+            // Agenda legacy sin FechaHasta: preservación y edición segura
+            var clara = (await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Clara",
+                Apellido = "Legacy",
+                Dni = "36000005",
+                Telefono = "1170000005",
+                Email = "clara.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 25m,
+                AgendaFechaDesde = hoyLocal.AddDays(1),
+                AgendaFechaHasta = hoyLocal.AddDays(5),
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId)).Data!;
+
+            var agLegacy = await ctx.AgendasPeluquero.FirstAsync(a => a.IdPeluquero == clara.Id);
+            agLegacy.FechaDesde = hoyLocal.AddDays(-5);
+            agLegacy.FechaHasta = null;
+            await ctx.SaveChangesAsync();
+
+            var resLegacy = await agendaSvc.ObtenerAgendaPorIdAsync(agLegacy.IdAgenda);
+            Assert.NotNull(resLegacy);
+            Assert.True(resLegacy!.EsAgendaSinFechaFin);
+            Assert.Equal(SituacionTemporalAgenda.Vigente, resLegacy.SituacionTemporal);
+
+            var editLegacyOk = await agendaSvc.ModificarAgendaAsync(new AgendaEditarDto
+            {
+                IdAgenda = agLegacy.IdAgenda,
+                IdPeluquero = clara.Id,
+                FechaDesde = agLegacy.FechaDesde,
+                FechaHasta = null,
+                Estado = EstadosRegistro.Activo,
+                Horarios = HorarioLunesDefault()
+            }, _fixture.AdminUserId);
+            Assert.True(editLegacyOk.Succeeded, editLegacyOk.Message);
+
+            // 4. Vacaciones multi-día (incluyendo límite 00:00), excepciones parciales, disponibilidad de servicio y baja lógica
+            var julioIni = new DateOnly(2027, 7, 1);
+            var julioFin = new DateOnly(2027, 7, 31);
+            var mateo = (await pelSvc.CrearPeluqueroAsync(new PeluqueroCrearDto
+            {
+                Nombre = "Mateo",
+                Apellido = "Turnos",
+                Dni = "36000006",
+                Telefono = "1170000006",
+                Email = "mateo.p06@hairapp.local",
+                Password = "HairAppPass#2026",
+                ConfirmPassword = "HairAppPass#2026",
+                Comision = 45m,
+                ServiciosIds = [srvCorte30.Id_servicio],
+                AgendaFechaDesde = julioIni,
+                AgendaFechaHasta = julioFin,
+                Horarios =
+                [
+                    new HorarioSemanalInputDto { DiaSemana = DiasSemanaIso.Lunes, TipoTurno = TiposTurnoHorario.Maniana, HoraInicio = new TimeOnly(8, 0), HoraFin = new TimeOnly(10, 0) },
+                    new HorarioSemanalInputDto { DiaSemana = DiasSemanaIso.Jueves, TipoTurno = TiposTurnoHorario.Maniana, HoraInicio = new TimeOnly(8, 0), HoraFin = new TimeOnly(10, 0) },
+                    new HorarioSemanalInputDto { DiaSemana = DiasSemanaIso.Viernes, TipoTurno = TiposTurnoHorario.Maniana, HoraInicio = new TimeOnly(8, 0), HoraFin = new TimeOnly(10, 0) }
+                ]
+            }, _fixture.AdminUserId)).Data!;
+
+            var idAgendaMateo = (await agendaSvc.ObtenerAgendaPeluqueroAsync(mateo.Id)).Single().IdAgenda;
+
+            // Disponibilidad literal ejemplo 08:00-10:00 para servicio de 30 min (Lunes 2027-07-05)
+            var lunesJulio = new DateOnly(2027, 7, 5);
+            var sabadoJulio = new DateOnly(2027, 7, 3);
+            var disp0900 = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, lunesJulio, new TimeOnly(9, 0));
+            Assert.True(disp0900.EstaDisponible, disp0900.MotivoNoDisponible);
+            Assert.True(disp0900.DisponibleLaboralmente);
+            Assert.Equal(new TimeOnly(9, 30), disp0900.HoraFinEvaluada);
+
+            var disp0945 = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, lunesJulio, new TimeOnly(9, 45));
+            Assert.False(disp0945.EstaDisponible);
+            Assert.False(disp0945.DisponibleLaboralmente);
+
+            var dispSabado = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, sabadoJulio, new TimeOnly(9, 0));
+            Assert.False(dispSabado.EstaDisponible);
+
+            var dispNoHabilitado = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvPeinado45.Id_servicio, lunesJulio, new TimeOnly(8, 30));
+            Assert.False(dispNoHabilitado.EstaDisponible);
+
+            // Vacaciones hasta fin de agenda usando límite exclusivo 2027-08-01T00:00
+            var vacOk = await agendaSvc.RegistrarExcepcionHorarioAsync(new ExcepcionCrearDto
+            {
+                IdAgenda = idAgendaMateo,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 26, 0, 0, 0),
+                FechaHasta = new DateTime(2027, 8, 1, 0, 0, 0),
+                Motivo = "Vacaciones de invierno"
+            }, _fixture.AdminUserId);
+            Assert.True(vacOk.Succeeded, vacOk.Message);
+            Assert.False((await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, new DateOnly(2027, 7, 30), new TimeOnly(8, 30))).EstaDisponible);
+
+            var excFuera = await agendaSvc.RegistrarExcepcionHorarioAsync(new ExcepcionCrearDto
+            {
+                IdAgenda = idAgendaMateo,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 20, 8, 0, 0),
+                FechaHasta = new DateTime(2027, 8, 1, 9, 0, 0),
+                Motivo = "Excede vigencia"
+            });
+            Assert.False(excFuera.Succeeded);
+
+            var excSolapa = await agendaSvc.RegistrarExcepcionHorarioAsync(new ExcepcionCrearDto
+            {
+                IdAgenda = idAgendaMateo,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 27, 8, 0, 0),
+                FechaHasta = new DateTime(2027, 7, 27, 9, 30, 0),
+                Motivo = "Solapada"
+            });
+            Assert.False(excSolapa.Succeeded);
+
+            // Excepción parcial: alta, modificación y eliminación
+            var excParcial = await agendaSvc.RegistrarExcepcionHorarioAsync(new ExcepcionCrearDto
+            {
+                IdAgenda = idAgendaMateo,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 2, 8, 30, 0),
+                FechaHasta = new DateTime(2027, 7, 2, 9, 15, 0),
+                Motivo = "Licencia médica parcial"
+            }, _fixture.AdminUserId);
+            Assert.True(excParcial.Succeeded, excParcial.Message);
+
+            var editExcOk = await agendaSvc.ModificarExcepcionHorarioAsync(new ExcepcionEditarDto
+            {
+                IdExcepcion = excParcial.Data!.IdExcepcion,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 2, 8, 0, 0),
+                FechaHasta = new DateTime(2027, 7, 2, 8, 45, 0),
+                Motivo = "Examen médico"
+            }, _fixture.AdminUserId);
+            Assert.True(editExcOk.Succeeded, editExcOk.Message);
+
+            Assert.True((await agendaSvc.EliminarExcepcionHorarioAsync(excParcial.Data.IdExcepcion, _fixture.AdminUserId, mateo.Id)).Succeeded);
+            Assert.True((await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, new DateOnly(2027, 7, 2), new TimeOnly(8, 30))).EstaDisponible);
+
+            // Turno Confirmado diferencia disponibilidad laboral vs efectiva y bloquea baja lógica de agenda
+            var cli = await CrearClienteTestAsync(ctx, "P06");
+            var turno = new Turno
+            {
+                IdCliente = cli.Id,
+                Fecha = lunesJulio,
+                Hora_Inicio = new TimeOnly(9, 0),
+                Hora_Fin = new TimeOnly(9, 30),
+                Estado = "Confirmado"
+            };
+            ctx.Turnos.Add(turno);
+            await ctx.SaveChangesAsync();
+            ctx.TurnoDetalles.Add(new TurnoDetalles { Id_Turno = turno.Id_Turno, Id_Peluquero = mateo.Id, Id_Servicio = srvCorte30.Id_servicio });
+            await ctx.SaveChangesAsync();
+
+            var dispLab = await agendaSvc.VerificarDisponibilidadLaboralAsync(mateo.Id, lunesJulio, new TimeOnly(9, 0), new TimeOnly(9, 30));
+            Assert.True(dispLab.EstaDisponible);
+            Assert.True(dispLab.DisponibleLaboralmente);
+
+            var dispEfec = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, lunesJulio, new TimeOnly(9, 0));
+            Assert.False(dispEfec.EstaDisponible);
+            Assert.True(dispEfec.DisponibleLaboralmente);
+            Assert.True(dispEfec.TieneConflictoTurno);
+
+            var dispExcl = await pelSvc.VerificarDisponibilidadParaServicioAsync(mateo.Id, srvCorte30.Id_servicio, lunesJulio, new TimeOnly(9, 0), turno.Id_Turno);
+            Assert.True(dispExcl.EstaDisponible);
+
+            Assert.DoesNotContain(await pelSvc.ObtenerPeluquerosDisponiblesParaServicioAsync(srvCorte30.Id_servicio, lunesJulio, new TimeOnly(9, 0)), p => p.IdPeluquero == mateo.Id);
+            Assert.Contains(await pelSvc.ObtenerPeluquerosDisponiblesParaServicioAsync(srvCorte30.Id_servicio, lunesJulio, new TimeOnly(8, 30)), p => p.IdPeluquero == mateo.Id);
+
+            // Baja lógica bloqueada con turno futuro y exitosa tras cancelar turno conservando horarios y excepciones
+            var bajaBloq = await agendaSvc.EliminarAgendaLogicaAsync(idAgendaMateo, mateo.Id, _fixture.AdminUserId);
+            Assert.False(bajaBloq.Succeeded);
+
+            turno.Estado = "Cancelado";
+            await ctx.SaveChangesAsync();
+
+            var bajaAgOk = await agendaSvc.EliminarAgendaLogicaAsync(idAgendaMateo, mateo.Id, _fixture.AdminUserId);
+            Assert.True(bajaAgOk.Succeeded, bajaAgOk.Message);
+
+            var agendaDb = await agendaSvc.ObtenerAgendaPorIdAsync(idAgendaMateo);
+            Assert.Equal(EstadosRegistro.Inactivo, agendaDb!.Estado);
+            Assert.Equal(SituacionTemporalAgenda.Inactiva, agendaDb.SituacionTemporal);
+            Assert.Equal(3, agendaDb.HorariosSemanales.Count);
+            Assert.Single(agendaDb.Excepciones);
+
+            Assert.False((await agendaSvc.EliminarAgendaLogicaAsync(idAgendaMateo, mateo.Id)).Succeeded);
+            Assert.False((await agendaSvc.ModificarExcepcionHorarioAsync(new ExcepcionEditarDto
+            {
+                IdExcepcion = agendaDb.Excepciones[0].IdExcepcion,
+                IdPeluquero = mateo.Id,
+                FechaDesde = new DateTime(2027, 7, 26, 0, 0, 0),
+                FechaHasta = new DateTime(2027, 7, 29, 0, 0, 0),
+                Motivo = "No permitido en inactiva"
+            })).Succeeded);
+        }
+
+        [Fact]
+        public async Task Prueba07_IntegracionHttpRealVistasAgendasExcepcionesYFotoPerfil()
+        {
+            await using var app = CrearServidorHttpPrueba();
+            string? rutaFotoCreada = null;
+
+            int srvId;
+            using (var scope = app.Services.CreateScope())
+            {
+                var rolSvc = scope.ServiceProvider.GetRequiredService<RolService>();
+                var userMgr = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+                var srvSvc = scope.ServiceProvider.GetRequiredService<ServicioService>();
+
+                var rolAdm = await rolSvc.ObtenerOCrearAsync(NombresRol.Administrador, "Administrador");
+                var rolCli = await rolSvc.ObtenerOCrearAsync(NombresRol.Cliente, "Cliente");
+                await rolSvc.ObtenerOCrearAsync(NombresRol.Peluquero, "Peluquero");
+
+                async Task EnsureUserAsync(string email, Rol rol)
+                {
+                    if (await userMgr.FindByEmailAsync(email) != null) return;
+                    var u = new Usuario
+                    {
+                        Nombre = "Test",
+                        Apellido = rol.Name!,
+                        UserName = email,
+                        Email = email,
+                        EmailConfirmed = true,
+                        Estado = EstadosRegistro.Activo,
+                        IdRol = rol.Id
+                    };
+                    var r = await userMgr.CreateAsync(u, "HairAppTest#2026");
+                    Assert.True(r.Succeeded, string.Join("; ", r.Errors.Select(e => e.Description)));
+                    await userMgr.AddToRoleAsync(u, rol.Name!);
+                }
+
+                await EnsureUserAsync("adm.p07@hairapp.local", rolAdm);
+                await EnsureUserAsync("cli.p07@hairapp.local", rolCli);
+
+                srvId = (await srvSvc.CrearConAsociacionesAsync(
+                    new Servicio { Nombre = "Color Http P07", Descripcion = "C07", Precio = 18000m, Duracion = 60 }, null, null)).Data!.Id_servicio;
+            }
+
+            await app.StartAsync();
+            try
+            {
+                var address = app.Services.GetRequiredService<IServer>().Features
+                    .Get<IServerAddressesFeature>()!.Addresses.First();
+
+                var hoy = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow));
+                var hoyStr = hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var fin1Str = hoy.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var ini2Str = hoy.AddDays(35).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var fin2Str = hoy.AddDays(65).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+                int idPel;
+                int idAgenda1;
+                int idAgenda2;
+                string fotoUrlGuardada;
+
+                using (var admClient = CrearClienteHttp(address))
+                {
+                    Assert.Equal(HttpStatusCode.Redirect, (await LoginHttpAsync(admClient, "adm.p07@hairapp.local", "HairAppTest#2026")).StatusCode);
+
+                    var getCreate = await admClient.GetAsync("/Peluqueros/Create");
+                    Assert.Equal(HttpStatusCode.OK, getCreate.StatusCode);
+                    var tokenCreate = ExtraerTokenAntiforgery(await getCreate.Content.ReadAsStringAsync());
+
+                    byte[] png1x1 = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+                    using var multipart = new MultipartFormDataContent();
+                    void AddField(string k, string v) => multipart.Add(new StringContent(v), k);
+                    AddField("__RequestVerificationToken", tokenCreate);
+                    AddField("Nombre", "Camila");
+                    AddField("Apellido", "Vistas");
+                    AddField("Dni", "37000001");
+                    AddField("Telefono", "1177000001");
+                    AddField("Email", "camila.p07@hairapp.local");
+                    AddField("Password", "HairAppPel#2026");
+                    AddField("ConfirmPassword", "HairAppPel#2026");
+                    AddField("Estado", EstadosRegistro.Activo);
+                    AddField("FechaContratacion", hoyStr);
+                    AddField("Comision", "38");
+                    AddField("ServiciosIds", srvId.ToString());
+                    AddField("AgendaFechaDesde", hoyStr);
+                    AddField("AgendaFechaHasta", fin1Str);
+                    AddField("AgendaEstado", EstadosRegistro.Activo);
+                    AddField("Horarios[0].IdHorarioDetalle", "0");
+                    AddField("Horarios[0].DiaSemana", "1");
+                    AddField("Horarios[0].TipoTurno", TiposTurnoHorario.Maniana);
+                    AddField("Horarios[0].HoraInicio", "08:00");
+                    AddField("Horarios[0].HoraFin", "12:00");
+                    var fileContent = new ByteArrayContent(png1x1);
+                    fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+                    multipart.Add(fileContent, "fotoArchivo", "camila.png");
+
+                    var postCreate = await admClient.PostAsync("/Peluqueros/Create", multipart);
+                    Assert.Equal(HttpStatusCode.Redirect, postCreate.StatusCode);
+
+                    using (var sc = app.Services.CreateScope())
+                    {
+                        var vCtx = sc.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        var pel = await vCtx.Peluqueros.Include(p => p.Usuario).Include(p => p.Agendas).FirstAsync(p => p.Usuario!.Email == "camila.p07@hairapp.local");
+                        idPel = pel.Id;
+                        idAgenda1 = pel.Agendas!.Single().IdAgenda;
+                        fotoUrlGuardada = pel.Usuario!.FotoPerfil!;
+                        Assert.StartsWith("/uploads/perfiles/", fotoUrlGuardada);
+                        var env = app.Services.GetRequiredService<IWebHostEnvironment>();
+                        rutaFotoCreada = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), fotoUrlGuardada.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                        Assert.True(File.Exists(rutaFotoCreada));
+                    }
+
+                    var indexHtml = await (await admClient.GetAsync("/Peluqueros")).Content.ReadAsStringAsync();
+                    Assert.Contains("Camila Vistas", indexHtml);
+                    Assert.Contains(fotoUrlGuardada, indexHtml);
+                    Assert.Contains("Vigente", indexHtml);
+
+                    var detailsHtml = await (await admClient.GetAsync($"/Peluqueros/Details/{idPel}?tab=agendas")).Content.ReadAsStringAsync();
+                    Assert.Contains("Información", detailsHtml);
+                    Assert.Contains("Agendas", detailsHtml);
+                    Assert.Contains("Horarios", detailsHtml);
+                    Assert.Contains("Excepciones", detailsHtml);
+                    Assert.Contains("Ver Agenda", detailsHtml);
+                    Assert.Contains("Editar Agenda", detailsHtml);
+                    Assert.Contains("¿Desea eliminar esta agenda?", detailsHtml);
+
+                    var editHtml = await (await admClient.GetAsync($"/Peluqueros/Edit/{idPel}")).Content.ReadAsStringAsync();
+                    Assert.Contains("Gestionar agendas", editHtml);
+                    Assert.DoesNotContain("CrearAgenda", editHtml);
+                    Assert.DoesNotContain("RegistrarExcepcion", editHtml);
+
+                    var getCrearAg = await admClient.GetAsync($"/Peluqueros/CrearAgenda/{idPel}");
+                    Assert.Equal(HttpStatusCode.OK, getCrearAg.StatusCode);
+                    var tokenCrearAg = ExtraerTokenAntiforgery(await getCrearAg.Content.ReadAsStringAsync());
+
+                    var postAgPasada = await admClient.PostAsync("/Peluqueros/CrearAgenda", new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
+                    {
+                        new("__RequestVerificationToken", tokenCrearAg),
+                        new("IdPeluquero", idPel.ToString()),
+                        new("FechaDesde", hoy.AddDays(-3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                        new("FechaHasta", fin2Str),
+                        new("Estado", EstadosRegistro.Activo),
+                        new("Horarios[0].IdHorarioDetalle", "0"),
+                        new("Horarios[0].DiaSemana", "2"),
+                        new("Horarios[0].TipoTurno", TiposTurnoHorario.Maniana),
+                        new("Horarios[0].HoraInicio", "09:00"),
+                        new("Horarios[0].HoraFin", "13:00")
+                    }));
+                    Assert.Equal(HttpStatusCode.OK, postAgPasada.StatusCode);
+                    var agPasadaHtml = await postAgPasada.Content.ReadAsStringAsync();
+                    Assert.Contains("fecha anterior a la actual", agPasadaHtml);
+
+                    var postAgValida = await admClient.PostAsync("/Peluqueros/CrearAgenda", new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
+                    {
+                        new("__RequestVerificationToken", tokenCrearAg),
+                        new("IdPeluquero", idPel.ToString()),
+                        new("FechaDesde", ini2Str),
+                        new("FechaHasta", fin2Str),
+                        new("Estado", EstadosRegistro.Activo),
+                        new("Horarios[0].IdHorarioDetalle", "0"),
+                        new("Horarios[0].DiaSemana", "2"),
+                        new("Horarios[0].TipoTurno", TiposTurnoHorario.Maniana),
+                        new("Horarios[0].HoraInicio", "09:00"),
+                        new("Horarios[0].HoraFin", "13:00")
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, postAgValida.StatusCode);
+
+                    using (var sc2 = app.Services.CreateScope())
+                    {
+                        var vCtx = sc2.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        idAgenda2 = (await vCtx.AgendasPeluquero.AsNoTracking()
+                            .Where(a => a.IdPeluquero == idPel && a.IdAgenda != idAgenda1)
+                            .SingleAsync()).IdAgenda;
+                    }
+
+                    var getEditarAg = await admClient.GetAsync($"/Peluqueros/EditarAgenda/{idAgenda2}");
+                    Assert.Equal(HttpStatusCode.OK, getEditarAg.StatusCode);
+                    var tokenEditarAg = ExtraerTokenAntiforgery(await getEditarAg.Content.ReadAsStringAsync());
+
+                    int idHor2;
+                    using (var scH = app.Services.CreateScope())
+                    {
+                        var vCtx = scH.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        idHor2 = (await vCtx.HorariosSemanalDetalle.AsNoTracking().FirstAsync(h => h.IdAgenda == idAgenda2)).IdHorarioDetalle;
+                    }
+
+                    var postEditarAg = await admClient.PostAsync("/Peluqueros/EditarAgenda", new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
+                    {
+                        new("__RequestVerificationToken", tokenEditarAg),
+                        new("IdAgenda", idAgenda2.ToString()),
+                        new("IdPeluquero", idPel.ToString()),
+                        new("FechaDesde", ini2Str),
+                        new("FechaHasta", hoy.AddDays(75).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                        new("Estado", EstadosRegistro.Activo),
+                        new("Horarios[0].IdHorarioDetalle", idHor2.ToString()),
+                        new("Horarios[0].DiaSemana", "2"),
+                        new("Horarios[0].TipoTurno", TiposTurnoHorario.Maniana),
+                        new("Horarios[0].HoraInicio", "09:00"),
+                        new("Horarios[0].HoraFin", "13:00")
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, postEditarAg.StatusCode);
+
+                    var detExcHtml = await (await admClient.GetAsync($"/Peluqueros/Details/{idPel}?tab=excepciones&agendaId={idAgenda2}")).Content.ReadAsStringAsync();
+                    var tokenExc = ExtraerTokenAntiforgery(detExcHtml);
+
+                    var excIni = hoy.AddDays(36).ToDateTime(new TimeOnly(9, 0)).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+                    var excFin = hoy.AddDays(36).ToDateTime(new TimeOnly(11, 0)).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+                    var postExc = await admClient.PostAsync("/Peluqueros/RegistrarExcepcion", new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["__RequestVerificationToken"] = tokenExc,
+                        ["IdPeluquero"] = idPel.ToString(),
+                        ["IdAgenda"] = idAgenda2.ToString(),
+                        ["FechaDesde"] = excIni,
+                        ["FechaHasta"] = excFin,
+                        ["Motivo"] = "Examen HTTP P07"
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, postExc.StatusCode);
+
+                    int idExc;
+                    using (var scExc = app.Services.CreateScope())
+                    {
+                        var vCtx = scExc.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        idExc = (await vCtx.ExcepcionesHorario.AsNoTracking().SingleAsync(e => e.IdAgenda == idAgenda2)).IdExcepcion;
+                    }
+
+                    var postModExc = await admClient.PostAsync("/Peluqueros/ModificarExcepcion", new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["__RequestVerificationToken"] = tokenExc,
+                        ["IdExcepcion"] = idExc.ToString(),
+                        ["IdPeluquero"] = idPel.ToString(),
+                        ["idAgenda"] = idAgenda2.ToString(),
+                        ["FechaDesde"] = excIni,
+                        ["FechaHasta"] = hoy.AddDays(36).ToDateTime(new TimeOnly(12, 0)).ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture),
+                        ["Motivo"] = "Examen HTTP Modificado"
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, postModExc.StatusCode);
+
+                    var postDelAgenda = await admClient.PostAsync("/Peluqueros/EliminarAgenda", new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["__RequestVerificationToken"] = tokenExc,
+                        ["idAgenda"] = idAgenda2.ToString(),
+                        ["idPeluquero"] = idPel.ToString()
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, postDelAgenda.StatusCode);
+
+                    using (var scPostDel = app.Services.CreateScope())
+                    {
+                        var vCtx = scPostDel.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        var ag2Db = await vCtx.AgendasPeluquero.Include(a => a.HorariosSemanales).Include(a => a.Excepciones).FirstAsync(a => a.IdAgenda == idAgenda2);
+                        Assert.Equal(EstadosRegistro.Inactivo, ag2Db.Estado);
+                        Assert.Single(ag2Db.HorariosSemanales!);
+                        Assert.Single(ag2Db.Excepciones!);
+                    }
+                }
+
+                using (var pelClient = CrearClienteHttp(address))
+                {
+                    Assert.Equal(HttpStatusCode.Redirect, (await LoginHttpAsync(pelClient, "camila.p07@hairapp.local", "HairAppPel#2026")).StatusCode);
+                    var miPerfilGet = await pelClient.GetAsync("/Peluqueros/MiPerfil");
+                    Assert.Equal(HttpStatusCode.OK, miPerfilGet.StatusCode);
+                    var miPerfilHtml = await miPerfilGet.Content.ReadAsStringAsync();
+                    Assert.Contains(fotoUrlGuardada, miPerfilHtml);
+
+                    var tokenPerfil = ExtraerTokenAntiforgery(miPerfilHtml);
+                    var editPerfilPost = await pelClient.PostAsync("/Peluqueros/EditarMiPerfil", new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["__RequestVerificationToken"] = tokenPerfil,
+                        ["Nombre"] = "Camila",
+                        ["Apellido"] = "VistasEditada",
+                        ["Telefono"] = "1177009999",
+                        ["Email"] = "camila.p07@hairapp.local",
+                        ["FotoPerfil"] = fotoUrlGuardada
+                    }));
+                    Assert.Equal(HttpStatusCode.Redirect, editPerfilPost.StatusCode);
+
+                    using (var scFoto = app.Services.CreateScope())
+                    {
+                        var vCtx = scFoto.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        var uDb = await vCtx.Usuarios.AsNoTracking().FirstAsync(u => u.Email == "camila.p07@hairapp.local");
+                        Assert.Equal(fotoUrlGuardada, uDb.FotoPerfil);
+                    }
+
+                    Assert.Contains("AccessDenied", (await pelClient.GetAsync($"/Peluqueros/CrearAgenda/{idPel}")).Headers.Location?.ToString());
+                    Assert.Contains("AccessDenied", (await pelClient.GetAsync($"/Peluqueros/EditarAgenda/{idAgenda1}")).Headers.Location?.ToString());
+                    var postBloqElim = await pelClient.PostAsync("/Peluqueros/EliminarAgenda", new FormUrlEncodedContent(new Dictionary<string, string>
+                    {
+                        ["__RequestVerificationToken"] = tokenPerfil,
+                        ["idAgenda"] = idAgenda1.ToString(),
+                        ["idPeluquero"] = idPel.ToString()
+                    }));
+                    Assert.Contains("AccessDenied", postBloqElim.Headers.Location?.ToString());
+                }
+
+                using (var cliClient = CrearClienteHttp(address))
+                {
+                    Assert.Equal(HttpStatusCode.Redirect, (await LoginHttpAsync(cliClient, "cli.p07@hairapp.local", "HairAppTest#2026")).StatusCode);
+                    Assert.Contains("AccessDenied", (await cliClient.GetAsync($"/Peluqueros/CrearAgenda/{idPel}")).Headers.Location?.ToString());
+                    Assert.Contains("AccessDenied", (await cliClient.GetAsync($"/Peluqueros/EditarAgenda/{idAgenda1}")).Headers.Location?.ToString());
+                }
+            }
+            finally
+            {
+                await app.StopAsync();
+                if (!string.IsNullOrWhiteSpace(rutaFotoCreada) && File.Exists(rutaFotoCreada))
+                {
+                    try { File.Delete(rutaFotoCreada); } catch { }
+                }
             }
         }
     }

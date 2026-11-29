@@ -86,25 +86,70 @@ namespace HairApp.Services
             return null;
         }
 
+        public static DateOnly ObtenerFechaFinEfectivaLocal(DateTime fechaHoraLocal)
+        {
+            return fechaHoraLocal.TimeOfDay == TimeSpan.Zero
+                ? DateOnly.FromDateTime(fechaHoraLocal.AddTicks(-1))
+                : DateOnly.FromDateTime(fechaHoraLocal);
+        }
+
         public async Task<ServiceResult> ValidarVigenciaAgendaAsync(
             int idPeluquero,
             DateOnly fechaDesde,
             DateOnly? fechaHasta,
             string? estadoRaw,
-            int idAgendaExcluir = 0)
+            int idAgendaExcluir = 0,
+            bool esNuevaAgenda = true,
+            DateOnly? fechaDesdeOriginal = null,
+            DateOnly? fechaHastaOriginal = null)
         {
             var estado = NormalizarEstado(estadoRaw);
             if (estado == null)
                 return ServiceResult.Fail("El estado indicado para la agenda no es válido (valores permitidos: Activo o Inactivo).", "Estado");
 
+            var hoyLocal = DateOnly.FromDateTime(ConvertirUtcASalonLocal(DateTime.UtcNow));
+
             if (fechaDesde == default)
                 return ServiceResult.Fail("La fecha de inicio de vigencia de la agenda es obligatoria.", "FechaDesde");
 
-            if (fechaHasta.HasValue && fechaHasta.Value <= fechaDesde)
+            if (esNuevaAgenda)
+            {
+                if (fechaDesde < hoyLocal)
+                {
+                    return ServiceResult.Fail(
+                        "Una agenda nueva no puede comenzar en una fecha anterior a la actual.",
+                        "FechaDesde");
+                }
+
+                if (!fechaHasta.HasValue)
+                {
+                    return ServiceResult.Fail(
+                        "La fecha de finalización de la agenda es obligatoria.",
+                        "FechaHasta");
+                }
+            }
+            else if (!fechaHasta.HasValue && fechaHastaOriginal.HasValue)
             {
                 return ServiceResult.Fail(
-                    "El rango de fechas u horarios ingresado no es válido; la fecha u hora de fin debe ser posterior a la de inicio.",
+                    "La fecha de finalización de la agenda es obligatoria.",
                     "FechaHasta");
+            }
+
+            if (fechaHasta.HasValue)
+            {
+                if (fechaHasta.Value < fechaDesde)
+                {
+                    return ServiceResult.Fail(
+                        "La fecha de finalización no puede ser anterior a la fecha de inicio.",
+                        "FechaHasta");
+                }
+
+                if (fechaHasta.Value > fechaDesde.AddYears(1))
+                {
+                    return ServiceResult.Fail(
+                        "La duración máxima permitida para una agenda es de un año calendario.",
+                        "FechaHasta");
+                }
             }
 
             if (estado == EstadosRegistro.Activo && idPeluquero > 0)
@@ -221,7 +266,7 @@ namespace HairApp.Services
                 }
 
                 var localDesdeDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(desdeUtc));
-                var localHastaDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(hastaUtc));
+                var localHastaDate = ObtenerFechaFinEfectivaLocal(ConvertirUtcASalonLocal(hastaUtc));
                 if (localDesdeDate < agendaFechaDesde || localHastaDate > finAgenda)
                 {
                     return (
@@ -244,13 +289,22 @@ namespace HairApp.Services
             DateOnly? fechaHasta,
             string? estadoRaw,
             IReadOnlyCollection<HorarioSemanalInputDto>? horariosRaw,
-            IReadOnlyCollection<ExcepcionHorarioInputDto>? excepcionesInicialesRaw)
+            IReadOnlyCollection<ExcepcionHorarioInputDto>? excepcionesInicialesRaw,
+            bool exigirAlMenosUnHorario = true)
         {
-            var validVigencia = await ValidarVigenciaAgendaAsync(idPeluquero, fechaDesde, fechaHasta, estadoRaw);
+            var validVigencia = await ValidarVigenciaAgendaAsync(
+                idPeluquero,
+                fechaDesde,
+                fechaHasta,
+                estadoRaw,
+                esNuevaAgenda: true);
             if (!validVigencia.Succeeded)
                 return ServiceResult<AgendaPeluquero>.Fail(validVigencia.Message);
 
-            var validHorarios = ValidarSolapamientosHorarios(horariosRaw, exigirAlMenosUno: true);
+            var estadoNorm = NormalizarEstado(estadoRaw) ?? EstadosRegistro.Activo;
+            var validHorarios = ValidarSolapamientosHorarios(
+                horariosRaw,
+                exigirAlMenosUno: exigirAlMenosUnHorario || estadoNorm == EstadosRegistro.Activo);
             if (validHorarios.Error != null)
                 return ServiceResult<AgendaPeluquero>.Fail(validHorarios.Error.Message);
 
@@ -258,7 +312,6 @@ namespace HairApp.Services
             if (validExcepciones.Error != null)
                 return ServiceResult<AgendaPeluquero>.Fail(validExcepciones.Error.Message);
 
-            var estadoNorm = NormalizarEstado(estadoRaw) ?? EstadosRegistro.Activo;
             var agenda = new AgendaPeluquero
             {
                 IdPeluquero = idPeluquero,
@@ -297,32 +350,18 @@ namespace HairApp.Services
             return ServiceResult<AgendaPeluquero>.Ok(agenda, "Agenda creada correctamente.");
         }
 
-        public async Task<List<AgendaPeluqueroResumenVm>> ObtenerAgendaPeluqueroAsync(int idPeluquero)
+        private static AgendaPeluqueroResumenVm MapearResumenAgenda(AgendaPeluquero a, DateOnly hoyLocal)
         {
-            if (idPeluquero <= 0)
-                return new List<AgendaPeluqueroResumenVm>();
-
-            var hoyLocal = DateOnly.FromDateTime(ConvertirUtcASalonLocal(DateTime.UtcNow));
-
-            var agendas = await _context.AgendasPeluquero
-                .AsNoTracking()
-                .Where(a => a.IdPeluquero == idPeluquero)
-                .Include(a => a.HorariosSemanales)
-                .Include(a => a.Excepciones)
-                .OrderByDescending(a => a.Estado == EstadosRegistro.Activo)
-                .ThenByDescending(a => a.FechaDesde)
-                .ToListAsync();
-
-            return agendas.Select(a => new AgendaPeluqueroResumenVm
+            var situacion = SituacionTemporalAgenda.Calcular(a.Estado, a.FechaDesde, a.FechaHasta, hoyLocal);
+            return new AgendaPeluqueroResumenVm
             {
                 IdAgenda = a.IdAgenda,
                 IdPeluquero = a.IdPeluquero,
                 FechaDesde = a.FechaDesde,
                 FechaHasta = a.FechaHasta,
                 Estado = a.Estado,
-                EstaVigenteHoy = a.Estado == EstadosRegistro.Activo &&
-                                 a.FechaDesde <= hoyLocal &&
-                                 (a.FechaHasta == null || a.FechaHasta >= hoyLocal),
+                SituacionTemporal = situacion,
+                EstaVigenteHoy = situacion == SituacionTemporalAgenda.Vigente,
                 HorariosSemanales = (a.HorariosSemanales ?? Enumerable.Empty<HorarioSemanalDetalle>())
                     .OrderBy(h => h.DiaSemana)
                     .ThenBy(h => h.HoraInicio)
@@ -349,7 +388,59 @@ namespace HairApp.Services
                         Motivo = e.Motivo
                     })
                     .ToList()
-            }).ToList();
+            };
+        }
+
+        public async Task<AgendaPeluqueroResumenVm?> ObtenerAgendaPorIdAsync(int idAgenda, int? idPeluqueroEsperado = null)
+        {
+            if (idAgenda <= 0)
+                return null;
+
+            var hoyLocal = DateOnly.FromDateTime(ConvertirUtcASalonLocal(DateTime.UtcNow));
+
+            var agenda = await _context.AgendasPeluquero
+                .AsNoTracking()
+                .Include(a => a.HorariosSemanales)
+                .Include(a => a.Excepciones)
+                .FirstOrDefaultAsync(a => a.IdAgenda == idAgenda);
+
+            if (agenda == null)
+                return null;
+
+            if (idPeluqueroEsperado.HasValue && idPeluqueroEsperado.Value > 0 && agenda.IdPeluquero != idPeluqueroEsperado.Value)
+                return null;
+
+            return MapearResumenAgenda(agenda, hoyLocal);
+        }
+
+        public async Task<List<AgendaPeluqueroResumenVm>> ObtenerAgendaPeluqueroAsync(int idPeluquero)
+        {
+            if (idPeluquero <= 0)
+                return new List<AgendaPeluqueroResumenVm>();
+
+            var hoyLocal = DateOnly.FromDateTime(ConvertirUtcASalonLocal(DateTime.UtcNow));
+
+            var agendas = await _context.AgendasPeluquero
+                .AsNoTracking()
+                .Where(a => a.IdPeluquero == idPeluquero)
+                .Include(a => a.HorariosSemanales)
+                .Include(a => a.Excepciones)
+                .ToListAsync();
+
+            static int PrioridadSituacion(string s) => s switch
+            {
+                SituacionTemporalAgenda.Vigente => 0,
+                SituacionTemporalAgenda.Programada => 1,
+                SituacionTemporalAgenda.Finalizada => 2,
+                _ => 3
+            };
+
+            return agendas
+                .Select(a => MapearResumenAgenda(a, hoyLocal))
+                .OrderBy(a => PrioridadSituacion(a.SituacionTemporal))
+                .ThenByDescending(a => a.FechaDesde)
+                .ThenByDescending(a => a.IdAgenda)
+                .ToList();
         }
 
         public async Task<ServiceResult<AgendaPeluquero>> CrearAgendaAsync(AgendaCrearDto dto, int? idUsuarioAdmin = null)
@@ -360,11 +451,19 @@ namespace HairApp.Services
             if (peluquero == null)
                 return ServiceResult<AgendaPeluquero>.Fail("El peluquero indicado no existe.");
 
-            var validVigencia = await ValidarVigenciaAgendaAsync(dto.IdPeluquero, dto.FechaDesde, dto.FechaHasta, dto.Estado);
+            var validVigencia = await ValidarVigenciaAgendaAsync(
+                dto.IdPeluquero,
+                dto.FechaDesde,
+                dto.FechaHasta,
+                dto.Estado,
+                esNuevaAgenda: true);
             if (!validVigencia.Succeeded)
                 return ServiceResult<AgendaPeluquero>.Fail(validVigencia.Message);
 
-            var validHorarios = ValidarSolapamientosHorarios(dto.Horarios, exigirAlMenosUno: true);
+            var estadoNorm = NormalizarEstado(dto.Estado) ?? EstadosRegistro.Activo;
+            var validHorarios = ValidarSolapamientosHorarios(
+                dto.Horarios,
+                exigirAlMenosUno: estadoNorm == EstadosRegistro.Activo);
             if (validHorarios.Error != null)
                 return ServiceResult<AgendaPeluquero>.Fail(validHorarios.Error.Message);
 
@@ -377,7 +476,8 @@ namespace HairApp.Services
                     dto.FechaHasta,
                     dto.Estado,
                     dto.Horarios,
-                    null);
+                    null,
+                    exigirAlMenosUnHorario: estadoNorm == EstadosRegistro.Activo);
 
                 if (!res.Succeeded || res.Data == null)
                 {
@@ -499,7 +599,10 @@ namespace HairApp.Services
                 dto.FechaDesde,
                 dto.FechaHasta,
                 estadoNorm,
-                agenda.IdAgenda);
+                agenda.IdAgenda,
+                esNuevaAgenda: false,
+                fechaDesdeOriginal: agenda.FechaDesde,
+                fechaHastaOriginal: agenda.FechaHasta);
             if (!validVigencia.Succeeded)
                 return ServiceResult<AgendaPeluquero>.Fail(validVigencia.Message);
 
@@ -514,7 +617,7 @@ namespace HairApp.Services
             foreach (var ex in agenda.Excepciones ?? Enumerable.Empty<ExcepcionHorario>())
             {
                 var localInicio = DateOnly.FromDateTime(ConvertirUtcASalonLocal(ex.FechaDesde));
-                var localFin = DateOnly.FromDateTime(ConvertirUtcASalonLocal(ex.FechaHasta));
+                var localFin = ObtenerFechaFinEfectivaLocal(ConvertirUtcASalonLocal(ex.FechaHasta));
                 if (localInicio < dto.FechaDesde || localFin > nuevoFin)
                 {
                     return ServiceResult<AgendaPeluquero>.Fail(
@@ -592,13 +695,73 @@ namespace HairApp.Services
             }
         }
 
+        public async Task<ServiceResult<AgendaPeluquero>> EliminarAgendaLogicaAsync(
+            int idAgenda,
+            int idPeluquero = 0,
+            int? idUsuarioAdmin = null)
+        {
+            if (idAgenda <= 0)
+                return ServiceResult<AgendaPeluquero>.Fail("Identificador de agenda inválido.");
+
+            var agenda = await _context.AgendasPeluquero
+                .Include(a => a.HorariosSemanales)
+                .Include(a => a.Excepciones)
+                .FirstOrDefaultAsync(a => a.IdAgenda == idAgenda);
+
+            if (agenda == null)
+                return ServiceResult<AgendaPeluquero>.Fail("La agenda indicada no existe.");
+
+            if (idPeluquero > 0 && agenda.IdPeluquero != idPeluquero)
+                return ServiceResult<AgendaPeluquero>.Fail("La agenda indicada no pertenece al peluquero seleccionado.");
+
+            if (agenda.Estado == EstadosRegistro.Inactivo)
+                return ServiceResult<AgendaPeluquero>.Fail("La agenda seleccionada ya se encuentra inactiva.");
+
+            var conflictoTurnos = await ValidarConflictosTurnosFuturosAgendaAsync(
+                agenda.IdPeluquero,
+                agenda.IdAgenda,
+                agenda.FechaDesde,
+                agenda.FechaHasta,
+                EstadosRegistro.Inactivo,
+                Array.Empty<(int, short, string, TimeOnly, TimeOnly)>());
+
+            if (conflictoTurnos != null)
+                return ServiceResult<AgendaPeluquero>.Fail(conflictoTurnos);
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                agenda.Estado = EstadosRegistro.Inactivo;
+
+                _auditoriaService.AgregarSinGuardar(
+                    NormalizarUsuarioAuditoria(idUsuarioAdmin),
+                    "Baja",
+                    "AgendaPeluquero",
+                    ResultadosAuditoria.Exito,
+                    $"Baja lógica de agenda #{agenda.IdAgenda} del peluquero #{agenda.IdPeluquero} (Vigencia: {agenda.FechaDesde:yyyy-MM-dd} a {(agenda.FechaHasta?.ToString("yyyy-MM-dd") ?? "Abierta")}). Horarios ({agenda.HorariosSemanales?.Count ?? 0}) y excepciones ({agenda.Excepciones?.Count ?? 0}) conservados.");
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+                return ServiceResult<AgendaPeluquero>.Ok(agenda, "Agenda desactivada correctamente mediante baja lógica.");
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                return ServiceResult<AgendaPeluquero>.Fail("No se pudo desactivar la agenda laboral.");
+            }
+        }
+
         private async Task<string?> ValidarConflictosTurnosFuturosExcepcionAsync(
             int idPeluquero,
             DateTime desdeUtc,
             DateTime hastaUtc)
         {
+            var ahoraLocal = ConvertirUtcASalonLocal(DateTime.UtcNow);
+            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
+            var horaActualLocal = TimeOnly.FromDateTime(ahoraLocal);
             var localDesdeDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(desdeUtc));
-            var localHastaDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(hastaUtc));
+            var localHastaDate = ObtenerFechaFinEfectivaLocal(ConvertirUtcASalonLocal(hastaUtc));
 
             var turnosCandidatos = await _context.TurnoDetalles
                 .AsNoTracking()
@@ -606,7 +769,9 @@ namespace HairApp.Services
                              td.Turno != null &&
                              (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
                              td.Turno.Fecha >= localDesdeDate &&
-                             td.Turno.Fecha <= localHastaDate)
+                             td.Turno.Fecha <= localHastaDate &&
+                             (td.Turno.Fecha > hoyLocal ||
+                              (td.Turno.Fecha == hoyLocal && td.Turno.Hora_Fin > horaActualLocal)))
                 .Select(td => new
                 {
                     td.Id_Turno,
@@ -662,7 +827,7 @@ namespace HairApp.Services
                 return ServiceResult<ExcepcionHorario>.Fail("El rango ingresado no es válido o se encuentra fuera de la vigencia de la agenda del profesional.");
 
             var localDesdeDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(desdeUtc));
-            var localHastaDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(hastaUtc));
+            var localHastaDate = ObtenerFechaFinEfectivaLocal(ConvertirUtcASalonLocal(hastaUtc));
             var finAgenda = agenda.FechaHasta ?? DateOnly.MaxValue;
             if (localDesdeDate < agenda.FechaDesde || localHastaDate > finAgenda)
                 return ServiceResult<ExcepcionHorario>.Fail("El rango ingresado no es válido o se encuentra fuera de la vigencia de la agenda del profesional.");
@@ -729,6 +894,9 @@ namespace HairApp.Services
             if (dto.IdPeluquero > 0 && excepcion.Agenda.IdPeluquero != dto.IdPeluquero)
                 return ServiceResult<ExcepcionHorario>.Fail("La excepción indicada no pertenece al peluquero seleccionado.");
 
+            if (excepcion.Agenda.Estado != EstadosRegistro.Activo)
+                return ServiceResult<ExcepcionHorario>.Fail("Solo se pueden modificar excepciones sobre una agenda laboral activa.");
+
             var motivo = NormalizarTexto(dto.Motivo);
             if (string.IsNullOrEmpty(motivo) || dto.FechaDesde == default || dto.FechaHasta == default)
                 return ServiceResult<ExcepcionHorario>.Fail("Por favor, complete todos los campos obligatorios de la excepción.");
@@ -744,7 +912,7 @@ namespace HairApp.Services
 
             var agenda = excepcion.Agenda;
             var localDesdeDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(desdeUtc));
-            var localHastaDate = DateOnly.FromDateTime(ConvertirUtcASalonLocal(hastaUtc));
+            var localHastaDate = ObtenerFechaFinEfectivaLocal(ConvertirUtcASalonLocal(hastaUtc));
             var finAgenda = agenda.FechaHasta ?? DateOnly.MaxValue;
             if (localDesdeDate < agenda.FechaDesde || localHastaDate > finAgenda)
                 return ServiceResult<ExcepcionHorario>.Fail("El rango ingresado no es válido o se encuentra fuera de la vigencia de la agenda del profesional.");
@@ -791,7 +959,10 @@ namespace HairApp.Services
             }
         }
 
-        public async Task<ServiceResult> EliminarExcepcionHorarioAsync(int idExcepcion, int? idUsuarioAdmin = null)
+        public async Task<ServiceResult> EliminarExcepcionHorarioAsync(
+            int idExcepcion,
+            int? idUsuarioAdmin = null,
+            int idPeluqueroEsperado = 0)
         {
             if (idExcepcion <= 0)
                 return ServiceResult.Fail("Identificador de excepción inválido.");
@@ -801,6 +972,12 @@ namespace HairApp.Services
                 .FirstOrDefaultAsync(e => e.IdExcepcion == idExcepcion);
             if (excepcion == null)
                 return ServiceResult.Fail("La excepción horaria indicada no existe.");
+
+            if (idPeluqueroEsperado > 0 && excepcion.Agenda?.IdPeluquero != idPeluqueroEsperado)
+                return ServiceResult.Fail("La excepción indicada no pertenece al peluquero seleccionado.");
+
+            if (excepcion.Agenda != null && excepcion.Agenda.Estado != EstadosRegistro.Activo)
+                return ServiceResult.Fail("Solo se pueden eliminar excepciones sobre una agenda laboral activa.");
 
             await using var tx = await _context.Database.BeginTransactionAsync();
             try
@@ -872,7 +1049,14 @@ namespace HairApp.Services
                     a.HorariosSemanales!.Any());
         }
 
-        public async Task<ResultadoDisponibilidadAgendaVm> VerificarDisponibilidadAgendaAsync(
+        public Task<ResultadoDisponibilidadAgendaVm> VerificarDisponibilidadAgendaAsync(
+            int idPeluquero,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            TimeOnly horaFin) =>
+            VerificarDisponibilidadLaboralAsync(idPeluquero, fecha, horaInicio, horaFin);
+
+        public async Task<ResultadoDisponibilidadAgendaVm> VerificarDisponibilidadLaboralAsync(
             int idPeluquero,
             DateOnly fecha,
             TimeOnly horaInicio,
@@ -883,6 +1067,9 @@ namespace HairApp.Services
                 return new ResultadoDisponibilidadAgendaVm
                 {
                     EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
                     MotivoNoDisponible = "La hora de finalización debe ser posterior a la hora de inicio."
                 };
             }
@@ -897,6 +1084,9 @@ namespace HairApp.Services
                 return new ResultadoDisponibilidadAgendaVm
                 {
                     EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
                     MotivoNoDisponible = "El peluquero no existe o no se encuentra activo."
                 };
             }
@@ -916,6 +1106,9 @@ namespace HairApp.Services
                 return new ResultadoDisponibilidadAgendaVm
                 {
                     EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
                     MotivoNoDisponible = "El peluquero no posee una agenda activa vigente para la fecha solicitada."
                 };
             }
@@ -932,6 +1125,9 @@ namespace HairApp.Services
                 return new ResultadoDisponibilidadAgendaVm
                 {
                     EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
                     MotivoNoDisponible = $"El peluquero no posee una franja horaria laboral que cubra de {horaInicio:HH:mm} a {horaFin:HH:mm} el día {DiasSemanaIso.Nombre(diaIso)}."
                 };
             }
@@ -948,7 +1144,10 @@ namespace HairApp.Services
                 return new ResultadoDisponibilidadAgendaVm
                 {
                     EstaDisponible = false,
+                    DisponibleLaboralmente = false,
                     IdAgendaAplicable = agendaCompatible.IdAgenda,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
                     MotivoNoDisponible = $"El peluquero registra una excepción horaria en esa franja ({excepcionBloqueante.Motivo})."
                 };
             }
@@ -956,8 +1155,51 @@ namespace HairApp.Services
             return new ResultadoDisponibilidadAgendaVm
             {
                 EstaDisponible = true,
-                IdAgendaAplicable = agendaCompatible.IdAgenda
+                DisponibleLaboralmente = true,
+                IdAgendaAplicable = agendaCompatible.IdAgenda,
+                HoraInicioEvaluada = horaInicio,
+                HoraFinEvaluada = horaFin
             };
+        }
+
+        public async Task<ResultadoDisponibilidadAgendaVm> VerificarDisponibilidadEfectivaAsync(
+            int idPeluquero,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            TimeOnly horaFin,
+            int? idTurnoExcluir = null)
+        {
+            var laboral = await VerificarDisponibilidadLaboralAsync(idPeluquero, fecha, horaInicio, horaFin);
+            if (!laboral.DisponibleLaboralmente)
+                return laboral;
+
+            var turnoSolapado = await _context.TurnoDetalles
+                .AsNoTracking()
+                .Where(td => td.Id_Peluquero == idPeluquero &&
+                             td.Turno != null &&
+                             td.Turno.Fecha == fecha &&
+                             (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                             (!idTurnoExcluir.HasValue || td.Id_Turno != idTurnoExcluir.Value) &&
+                             td.Turno.Hora_Inicio < horaFin &&
+                             horaInicio < td.Turno.Hora_Fin)
+                .Select(td => new { td.Id_Turno, td.Turno!.Hora_Inicio, td.Turno.Hora_Fin })
+                .FirstOrDefaultAsync();
+
+            if (turnoSolapado != null)
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = true,
+                    TieneConflictoTurno = true,
+                    IdAgendaAplicable = laboral.IdAgendaAplicable,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
+                    MotivoNoDisponible = $"El peluquero ya posee un turno superpuesto (#{turnoSolapado.Id_Turno}: {turnoSolapado.Hora_Inicio:HH:mm} - {turnoSolapado.Hora_Fin:HH:mm})."
+                };
+            }
+
+            return laboral;
         }
     }
 }

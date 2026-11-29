@@ -182,8 +182,7 @@ namespace HairApp.Services
                     (p.Usuario.Nombre + " " + p.Usuario.Apellido).ToLower().Contains(term) ||
                     (p.Usuario.Dni != null && (p.Usuario.Dni.ToLower().Contains(term) || (!string.IsNullOrEmpty(dig) && p.Usuario.Dni.Contains(dig)))) ||
                     (p.Usuario.Telefono != null && p.Usuario.Telefono.ToLower().Contains(term)) ||
-                    (p.Usuario.Email != null && p.Usuario.Email.ToLower().Contains(term)) ||
-                    (p.Especialidad != null && p.Especialidad.ToLower().Contains(term)));
+                    (p.Usuario.Email != null && p.Usuario.Email.ToLower().Contains(term)));
             }
 
             if (activo.HasValue)
@@ -287,7 +286,6 @@ namespace HairApp.Services
                     if (esId && (p.Id == idBuscado || u.Id == idBuscado)) return true;
                     if (fullName.Contains(term) || revName.Contains(term)) return true;
                     if (u.Email != null && u.Email.ToLowerInvariant().Contains(term)) return true;
-                    if (p.Especialidad != null && p.Especialidad.ToLowerInvariant().Contains(term)) return true;
                     if (!string.IsNullOrEmpty(dniNorm) && u.Dni != null && NormalizarDni(u.Dni).Contains(dniNorm)) return true;
                     if (!string.IsNullOrEmpty(telDig) && u.Telefono != null && SoloDigitos(u.Telefono).Contains(telDig)) return true;
                     if (u.Telefono != null && u.Telefono.ToLowerInvariant().Contains(term)) return true;
@@ -307,13 +305,24 @@ namespace HairApp.Services
                 .Take(tamPagina)
                 .Select(p =>
                 {
-                    var agendasActivas = (p.Agendas ?? Enumerable.Empty<AgendaPeluquero>())
+                    var todasAgendas = (p.Agendas ?? Enumerable.Empty<AgendaPeluquero>()).ToList();
+                    var agendasActivas = todasAgendas
                         .Where(a => a.Estado == EstadosRegistro.Activo)
+                        .ToList();
+                    var situaciones = agendasActivas
+                        .Select(a => SituacionTemporalAgenda.Calcular(a.Estado, a.FechaDesde, a.FechaHasta, hoyLocal))
                         .ToList();
                     var tieneVigente = agendasActivas.Any(a =>
                         a.FechaDesde <= hoyLocal &&
                         (a.FechaHasta == null || a.FechaHasta >= hoyLocal) &&
                         (a.HorariosSemanales?.Any() ?? false));
+                    var situacionResumen = tieneVigente
+                        ? SituacionTemporalAgenda.Vigente
+                        : situaciones.Contains(SituacionTemporalAgenda.Programada)
+                            ? SituacionTemporalAgenda.Programada
+                            : situaciones.Contains(SituacionTemporalAgenda.Finalizada)
+                                ? SituacionTemporalAgenda.Finalizada
+                                : todasAgendas.Count > 0 ? SituacionTemporalAgenda.Inactiva : "Sin agenda";
                     var servicios = (p.PeluqueroServicios ?? Enumerable.Empty<PeluqueroServicio>())
                         .Where(ps => ps.Servicio != null)
                         .Select(ps => ps.Servicio!.Nombre)
@@ -329,14 +338,15 @@ namespace HairApp.Services
                         Telefono = p.Usuario.Telefono,
                         Email = p.Usuario.Email,
                         FotoPerfil = p.Usuario.FotoPerfil,
-                        Especialidad = p.Especialidad,
                         Comision = p.Comision,
                         FechaContratacion = p.FechaContratacion,
                         Estado = p.Usuario.Estado,
                         CantidadServicios = servicios.Count,
                         NombresServicios = servicios,
                         TieneAgendaVigente = tieneVigente,
-                        CantidadAgendasActivas = agendasActivas.Count
+                        CantidadAgendasActivas = agendasActivas.Count,
+                        CantidadAgendasTotal = todasAgendas.Count,
+                        SituacionAgendaResumen = situacionResumen
                     };
                 })
                 .ToList();
@@ -404,7 +414,6 @@ namespace HairApp.Services
                 FechaContratacion = pel.FechaContratacion,
                 Descripcion = pel.Descripcion,
                 Comision = pel.Comision,
-                Especialidad = pel.Especialidad,
                 TieneAgendaVigente = agendas.Any(a => a.EstaVigenteHoy && a.HorariosSemanales.Count > 0),
                 CantidadTurnosFuturosActivos = turnosFuturos,
                 Servicios = (pel.PeluqueroServicios ?? Enumerable.Empty<PeluqueroServicio>())
@@ -631,7 +640,7 @@ namespace HairApp.Services
                 return ServiceResult<Peluquero>.Fail(validSrv.Error.Message);
 
             var validAgenda = await _agendaService.ValidarVigenciaAgendaAsync(
-                0, dto.AgendaFechaDesde, dto.AgendaFechaHasta, dto.AgendaEstado);
+                0, dto.AgendaFechaDesde, dto.AgendaFechaHasta, dto.AgendaEstado, esNuevaAgenda: true);
             if (!validAgenda.Succeeded)
                 return ServiceResult<Peluquero>.Fail(validAgenda.Message);
 
@@ -691,8 +700,7 @@ namespace HairApp.Services
                     IdUsuario = usuario.Id,
                     FechaContratacion = dto.FechaContratacion,
                     Descripcion = TrimOrNull(dto.Descripcion),
-                    Comision = Math.Round(dto.Comision, 2, MidpointRounding.AwayFromZero),
-                    Especialidad = TrimOrNull(dto.Especialidad)
+                    Comision = Math.Round(dto.Comision, 2, MidpointRounding.AwayFromZero)
                 };
 
                 _context.Peluqueros.Add(peluquero);
@@ -822,7 +830,6 @@ namespace HairApp.Services
                 peluquero.FechaContratacion = dto.FechaContratacion;
                 peluquero.Descripcion = TrimOrNull(dto.Descripcion);
                 peluquero.Comision = Math.Round(dto.Comision, 2, MidpointRounding.AwayFromZero);
-                peluquero.Especialidad = TrimOrNull(dto.Especialidad);
 
                 if (aQuitar.Count > 0)
                 {
@@ -1074,7 +1081,6 @@ namespace HairApp.Services
                 FechaContratacion = detalle.FechaContratacion,
                 Descripcion = detalle.Descripcion,
                 Comision = detalle.Comision,
-                Especialidad = detalle.Especialidad,
                 DatosPersonales = new PeluqueroPerfilEditarDto
                 {
                     Nombre = detalle.Nombre,
@@ -1211,7 +1217,6 @@ namespace HairApp.Services
                     ps.Peluquero!.Id,
                     ps.Peluquero.IdUsuario,
                     NombreCompleto = ps.Peluquero.Usuario!.Nombre + " " + ps.Peluquero.Usuario.Apellido,
-                    ps.Peluquero.Especialidad,
                     ps.Peluquero.Usuario.FotoPerfil,
                     TieneAgendaVigente = ps.Peluquero.Agendas!.Any(a =>
                         a.Estado == EstadosRegistro.Activo &&
@@ -1230,29 +1235,143 @@ namespace HairApp.Services
                 IdPeluquero = c.Id,
                 IdUsuario = c.IdUsuario,
                 NombreCompleto = c.NombreCompleto.Trim(),
-                Especialidad = c.Especialidad,
                 FotoPerfil = c.FotoPerfil,
                 TieneAgendaVigente = c.TieneAgendaVigente
             }).ToList();
+        }
+
+        public async Task<ResultadoDisponibilidadAgendaVm> VerificarDisponibilidadParaServicioAsync(
+            int idPeluquero,
+            int idServicio,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            int? idTurnoExcluir = null)
+        {
+            if (idPeluquero <= 0 || idServicio <= 0 || fecha == default)
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    MotivoNoDisponible = "Los parámetros para evaluar la disponibilidad no son válidos."
+                };
+            }
+
+            var servicio = await _context.Servicios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id_servicio == idServicio);
+
+            if (servicio == null || servicio.Estado != EstadosRegistro.Activo)
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    MotivoNoDisponible = "El servicio solicitado no existe o no se encuentra activo."
+                };
+            }
+
+            if (servicio.Duracion <= 0)
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    MotivoNoDisponible = "La duración configurada del servicio no es válida."
+                };
+            }
+
+            var inicioTs = horaInicio.ToTimeSpan();
+            var finTs = inicioTs.Add(TimeSpan.FromMinutes(servicio.Duracion));
+            if (finTs >= TimeSpan.FromDays(1))
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    MotivoNoDisponible = "La duración del servicio excede el límite horario del día."
+                };
+            }
+
+            var horaFin = TimeOnly.FromTimeSpan(finTs);
+
+            var habilitado = await _context.PeluqueroServicios
+                .AsNoTracking()
+                .AnyAsync(ps => ps.PeluqueroId == idPeluquero && ps.ServicioId == idServicio);
+
+            if (!habilitado)
+            {
+                return new ResultadoDisponibilidadAgendaVm
+                {
+                    EstaDisponible = false,
+                    DisponibleLaboralmente = false,
+                    HoraInicioEvaluada = horaInicio,
+                    HoraFinEvaluada = horaFin,
+                    MotivoNoDisponible = "El peluquero no está habilitado para prestar el servicio solicitado."
+                };
+            }
+
+            return await _agendaService.VerificarDisponibilidadEfectivaAsync(
+                idPeluquero,
+                fecha,
+                horaInicio,
+                horaFin,
+                idTurnoExcluir);
         }
 
         public async Task<List<PeluqueroDisponibleResumenVm>> ObtenerPeluquerosHabilitadosParaServicioYHorarioAsync(
             int idServicio,
             DateOnly fecha,
             TimeOnly horaInicio,
-            TimeOnly horaFin)
+            TimeOnly horaFin,
+            int? idTurnoExcluir = null)
         {
             var habilitados = await ObtenerPeluquerosPorServicioAsync(idServicio, soloConAgendaVigente: true, fechaReferencia: fecha);
             var resultado = new List<PeluqueroDisponibleResumenVm>();
 
             foreach (var pel in habilitados)
             {
-                var disp = await _agendaService.VerificarDisponibilidadAgendaAsync(pel.IdPeluquero, fecha, horaInicio, horaFin);
+                var disp = await _agendaService.VerificarDisponibilidadEfectivaAsync(
+                    pel.IdPeluquero,
+                    fecha,
+                    horaInicio,
+                    horaFin,
+                    idTurnoExcluir);
                 if (disp.EstaDisponible)
                     resultado.Add(pel);
             }
 
             return resultado;
+        }
+
+        public async Task<List<PeluqueroDisponibleResumenVm>> ObtenerPeluquerosDisponiblesParaServicioAsync(
+            int idServicio,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            int? idTurnoExcluir = null)
+        {
+            if (idServicio <= 0 || fecha == default)
+                return new List<PeluqueroDisponibleResumenVm>();
+
+            var servicio = await _context.Servicios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id_servicio == idServicio && s.Estado == EstadosRegistro.Activo);
+
+            if (servicio == null || servicio.Duracion <= 0)
+                return new List<PeluqueroDisponibleResumenVm>();
+
+            var finTs = horaInicio.ToTimeSpan().Add(TimeSpan.FromMinutes(servicio.Duracion));
+            if (finTs >= TimeSpan.FromDays(1))
+                return new List<PeluqueroDisponibleResumenVm>();
+
+            var horaFin = TimeOnly.FromTimeSpan(finTs);
+            return await ObtenerPeluquerosHabilitadosParaServicioYHorarioAsync(
+                idServicio,
+                fecha,
+                horaInicio,
+                horaFin,
+                idTurnoExcluir);
         }
     }
 }

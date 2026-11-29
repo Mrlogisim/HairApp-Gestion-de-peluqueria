@@ -119,7 +119,7 @@ namespace HairApp.Controllers
 
         [HttpGet]
         [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
-        public async Task<IActionResult> Details(int? id)
+        public async Task<IActionResult> Details(int? id, string? tab = null, int? agendaId = null)
         {
             if (id == null || id.Value <= 0)
             {
@@ -138,6 +138,24 @@ namespace HairApp.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            var tabNorm = (tab ?? "info").Trim().ToLowerInvariant();
+            if (tabNorm is not ("info" or "agendas" or "horarios" or "excepciones"))
+                tabNorm = "info";
+
+            int agendaSel = 0;
+            if (agendaId.HasValue && detalle.Agendas.Any(a => a.IdAgenda == agendaId.Value))
+            {
+                agendaSel = agendaId.Value;
+            }
+            else
+            {
+                agendaSel = (detalle.Agendas.FirstOrDefault(a => a.SituacionTemporal == SituacionTemporalAgenda.Vigente)
+                             ?? detalle.Agendas.FirstOrDefault(a => a.SituacionTemporal == SituacionTemporalAgenda.Programada)
+                             ?? detalle.Agendas.FirstOrDefault())?.IdAgenda ?? 0;
+            }
+
+            ViewBag.TabActiva = tabNorm;
+            ViewBag.AgendaSeleccionadaId = agendaSel;
             return View(detalle);
         }
 
@@ -147,10 +165,12 @@ namespace HairApp.Controllers
         {
             ViewBag.ServiciosActivos = await _servicioService.ObtenerTodosAsync();
 
+            var hoySalon = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow));
             var modelo = new PeluqueroCrearDto
             {
-                FechaContratacion = DateOnly.FromDateTime(DateTime.Today),
-                AgendaFechaDesde = DateOnly.FromDateTime(DateTime.Today),
+                FechaContratacion = hoySalon,
+                AgendaFechaDesde = hoySalon,
+                AgendaFechaHasta = hoySalon.AddMonths(1),
                 AgendaEstado = EstadosRegistro.Activo,
                 Horarios =
                 [
@@ -244,7 +264,6 @@ namespace HairApp.Controllers
                     FechaContratacion = detalle.FechaContratacion,
                     Descripcion = detalle.Descripcion,
                     Comision = detalle.Comision,
-                    Especialidad = detalle.Especialidad,
                     ServiciosIds = detalle.Servicios.Select(s => s.IdServicio).ToList()
                 },
                 EstadoCuenta = detalle.Estado,
@@ -379,38 +398,220 @@ namespace HairApp.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> CrearAgenda(int? id, int? idPeluquero = null)
+        {
+            var targetId = id ?? idPeluquero ?? 0;
+            if (targetId <= 0)
+            {
+                TempData["Error"] = "Identificador de peluquero no especificado.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(targetId);
+            if (detalle == null)
+            {
+                TempData["Error"] = "Peluquero no encontrado.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var hoySalon = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow));
+            var vm = new AgendaFormularioVm
+            {
+                EsEdicion = false,
+                IdPeluquero = detalle.IdPeluquero,
+                NombrePeluquero = $"{detalle.Nombre} {detalle.Apellido}".Trim(),
+                EstadoCuentaPeluquero = detalle.Estado,
+                CantidadTurnosFuturosActivos = detalle.CantidadTurnosFuturosActivos,
+                FechaDesde = hoySalon,
+                FechaHasta = hoySalon.AddMonths(1),
+                Estado = EstadosRegistro.Activo,
+                Horarios =
+                [
+                    new HorarioSemanalInputDto
+                    {
+                        DiaSemana = DiasSemanaIso.Lunes,
+                        TipoTurno = TiposTurnoHorario.Maniana,
+                        HoraInicio = new TimeOnly(8, 0),
+                        HoraFin = new TimeOnly(12, 0)
+                    }
+                ]
+            };
+
+            return View("CrearAgenda", vm);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
         public async Task<IActionResult> CrearAgenda(AgendaCrearDto dto)
         {
             dto.Horarios ??= new List<HorarioSemanalInputDto>();
-            if (!ModelState.IsValid)
+
+            async Task<IActionResult> DevolverVistaCrearAsync(string? errorMsg)
             {
-                TempData["Error"] = PrimerErrorModelState("Verifique los datos de vigencia y horarios de la agenda.");
-                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+                var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(dto.IdPeluquero);
+                if (detalle == null)
+                {
+                    TempData["Error"] = "El peluquero indicado no existe.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (!string.IsNullOrWhiteSpace(errorMsg))
+                    TempData["Error"] = errorMsg;
+
+                var vm = new AgendaFormularioVm
+                {
+                    EsEdicion = false,
+                    IdPeluquero = detalle.IdPeluquero,
+                    NombrePeluquero = $"{detalle.Nombre} {detalle.Apellido}".Trim(),
+                    EstadoCuentaPeluquero = detalle.Estado,
+                    CantidadTurnosFuturosActivos = detalle.CantidadTurnosFuturosActivos,
+                    FechaDesde = dto.FechaDesde,
+                    FechaHasta = dto.FechaHasta,
+                    Estado = string.IsNullOrWhiteSpace(dto.Estado) ? EstadosRegistro.Activo : dto.Estado,
+                    Horarios = dto.Horarios
+                };
+                return View("CrearAgenda", vm);
             }
 
+            if (!ModelState.IsValid)
+                return await DevolverVistaCrearAsync(PrimerErrorModelState("Verifique los datos de vigencia y horarios de la agenda."));
+
             var res = await _agendaService.CrearAgendaAsync(dto, ObtenerUsuarioIdActual());
-            TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
-            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            if (!res.Succeeded)
+            {
+                var fieldKey = res.FieldErrors.Keys.FirstOrDefault() ?? string.Empty;
+                ModelState.AddModelError(fieldKey, res.Message);
+                return await DevolverVistaCrearAsync(res.Message);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "agendas", agendaId = res.Data?.IdAgenda });
+        }
+
+        [HttpGet]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> EditarAgenda(int? id)
+        {
+            if (id == null || id.Value <= 0)
+            {
+                TempData["Error"] = "Identificador de agenda no especificado.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var agenda = await _agendaService.ObtenerAgendaPorIdAsync(id.Value);
+            if (agenda == null)
+            {
+                TempData["Error"] = "La agenda indicada no existe.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var detalle = await _peluqueroService.ObtenerPeluqueroPorIdAsync(agenda.IdPeluquero);
+            if (detalle == null)
+            {
+                TempData["Error"] = "El peluquero asociado no existe.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var vm = new AgendaFormularioVm
+            {
+                EsEdicion = true,
+                IdPeluquero = detalle.IdPeluquero,
+                NombrePeluquero = $"{detalle.Nombre} {detalle.Apellido}".Trim(),
+                EstadoCuentaPeluquero = detalle.Estado,
+                IdAgenda = agenda.IdAgenda,
+                SituacionTemporalActual = agenda.SituacionTemporal,
+                EsAgendaLegacySinFechaHasta = agenda.EsAgendaSinFechaFin,
+                CantidadExcepcionesExistentes = agenda.Excepciones.Count,
+                CantidadTurnosFuturosActivos = detalle.CantidadTurnosFuturosActivos,
+                FechaDesde = agenda.FechaDesde,
+                FechaHasta = agenda.FechaHasta,
+                Estado = agenda.Estado,
+                Horarios = agenda.HorariosSemanales.Select(h => new HorarioSemanalInputDto
+                {
+                    IdHorarioDetalle = h.IdHorarioDetalle,
+                    DiaSemana = h.DiaSemana,
+                    TipoTurno = h.TipoTurno,
+                    HoraInicio = h.HoraInicio,
+                    HoraFin = h.HoraFin
+                }).ToList()
+            };
+
+            return View("EditarAgenda", vm);
+        }
+
+        private async Task<IActionResult> ProcesarEdicionAgendaAsync(AgendaEditarDto dto)
+        {
+            dto.Horarios ??= new List<HorarioSemanalInputDto>();
+
+            async Task<IActionResult> DevolverVistaEditarAsync(string? errorMsg)
+            {
+                var agendaActual = await _agendaService.ObtenerAgendaPorIdAsync(dto.IdAgenda);
+                var idPel = agendaActual?.IdPeluquero ?? dto.IdPeluquero;
+                var detalle = idPel > 0 ? await _peluqueroService.ObtenerPeluqueroPorIdAsync(idPel) : null;
+                if (agendaActual == null || detalle == null)
+                {
+                    TempData["Error"] = errorMsg ?? "La agenda indicada no existe.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (!string.IsNullOrWhiteSpace(errorMsg))
+                    TempData["Error"] = errorMsg;
+
+                var vm = new AgendaFormularioVm
+                {
+                    EsEdicion = true,
+                    IdPeluquero = detalle.IdPeluquero,
+                    NombrePeluquero = $"{detalle.Nombre} {detalle.Apellido}".Trim(),
+                    EstadoCuentaPeluquero = detalle.Estado,
+                    IdAgenda = agendaActual.IdAgenda,
+                    SituacionTemporalActual = agendaActual.SituacionTemporal,
+                    EsAgendaLegacySinFechaHasta = agendaActual.EsAgendaSinFechaFin,
+                    CantidadExcepcionesExistentes = agendaActual.Excepciones.Count,
+                    CantidadTurnosFuturosActivos = detalle.CantidadTurnosFuturosActivos,
+                    FechaDesde = dto.FechaDesde,
+                    FechaHasta = dto.FechaHasta,
+                    Estado = string.IsNullOrWhiteSpace(dto.Estado) ? agendaActual.Estado : dto.Estado,
+                    Horarios = dto.Horarios
+                };
+                return View("EditarAgenda", vm);
+            }
+
+            if (!ModelState.IsValid)
+                return await DevolverVistaEditarAsync(PrimerErrorModelState("Verifique los datos modificados de la agenda."));
+
+            var res = await _agendaService.ModificarAgendaAsync(dto, ObtenerUsuarioIdActual());
+            if (!res.Succeeded)
+            {
+                var fieldKey = res.FieldErrors.Keys.FirstOrDefault() ?? string.Empty;
+                ModelState.AddModelError(fieldKey, res.Message);
+                return await DevolverVistaEditarAsync(res.Message);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "agendas", agendaId = dto.IdAgenda });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
-        public async Task<IActionResult> ModificarAgenda(AgendaEditarDto dto)
-        {
-            dto.Horarios ??= new List<HorarioSemanalInputDto>();
-            if (!ModelState.IsValid)
-            {
-                TempData["Error"] = PrimerErrorModelState("Verifique los datos modificados de la agenda.");
-                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
-            }
+        public Task<IActionResult> EditarAgenda(AgendaEditarDto dto) => ProcesarEdicionAgendaAsync(dto);
 
-            var res = await _agendaService.ModificarAgendaAsync(dto, ObtenerUsuarioIdActual());
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public Task<IActionResult> ModificarAgenda(AgendaEditarDto dto) => ProcesarEdicionAgendaAsync(dto);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
+        public async Task<IActionResult> EliminarAgenda(int idAgenda, int idPeluquero)
+        {
+            var res = await _agendaService.EliminarAgendaLogicaAsync(idAgenda, idPeluquero, ObtenerUsuarioIdActual());
             TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
-            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            return RedirectToAction(nameof(Details), new { id = idPeluquero, tab = "agendas", agendaId = idAgenda });
         }
 
         [HttpPost]
@@ -421,38 +622,38 @@ namespace HairApp.Controllers
             if (!ModelState.IsValid)
             {
                 TempData["Error"] = PrimerErrorModelState("Verifique los campos obligatorios de la excepción horaria.");
-                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+                return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "excepciones", agendaId = dto.IdAgenda });
             }
 
             var res = await _agendaService.RegistrarExcepcionHorarioAsync(dto, ObtenerUsuarioIdActual());
             TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
-            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "excepciones", agendaId = dto.IdAgenda });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
-        public async Task<IActionResult> ModificarExcepcion(ExcepcionEditarDto dto)
+        public async Task<IActionResult> ModificarExcepcion(ExcepcionEditarDto dto, int? idAgenda = null)
         {
             if (!ModelState.IsValid)
             {
                 TempData["Error"] = PrimerErrorModelState("Verifique los datos modificados de la excepción horaria.");
-                return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+                return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "excepciones", agendaId = idAgenda });
             }
 
             var res = await _agendaService.ModificarExcepcionHorarioAsync(dto, ObtenerUsuarioIdActual());
             TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
-            return RedirectToAction(nameof(Edit), new { id = dto.IdPeluquero });
+            return RedirectToAction(nameof(Details), new { id = dto.IdPeluquero, tab = "excepciones", agendaId = res.Data?.IdAgenda ?? idAgenda });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Policy = PoliticasPeluqueros.PolicyGestionPeluqueros)]
-        public async Task<IActionResult> EliminarExcepcion(int idExcepcion, int idPeluquero)
+        public async Task<IActionResult> EliminarExcepcion(int idExcepcion, int idPeluquero, int? idAgenda = null)
         {
-            var res = await _agendaService.EliminarExcepcionHorarioAsync(idExcepcion, ObtenerUsuarioIdActual());
+            var res = await _agendaService.EliminarExcepcionHorarioAsync(idExcepcion, ObtenerUsuarioIdActual(), idPeluquero);
             TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
-            return RedirectToAction(nameof(Edit), new { id = idPeluquero });
+            return RedirectToAction(nameof(Details), new { id = idPeluquero, tab = "excepciones", agendaId = idAgenda });
         }
 
         [HttpGet]
@@ -507,7 +708,7 @@ namespace HairApp.Controllers
         // ==================================================================
         [HttpGet]
         [Authorize(Policy = PoliticasPeluqueros.PolicyPerfilPeluquero)]
-        public async Task<IActionResult> MiPerfil()
+        public async Task<IActionResult> MiPerfil(int? agendaId = null)
         {
             var userId = ObtenerUsuarioIdActual();
             if (!userId.HasValue)
@@ -517,6 +718,19 @@ namespace HairApp.Controllers
             if (perfil == null)
                 return Forbid();
 
+            int agendaSel = 0;
+            if (agendaId.HasValue && perfil.Agendas.Any(a => a.IdAgenda == agendaId.Value))
+            {
+                agendaSel = agendaId.Value;
+            }
+            else
+            {
+                agendaSel = (perfil.Agendas.FirstOrDefault(a => a.SituacionTemporal == SituacionTemporalAgenda.Vigente)
+                             ?? perfil.Agendas.FirstOrDefault(a => a.SituacionTemporal == SituacionTemporalAgenda.Programada)
+                             ?? perfil.Agendas.FirstOrDefault())?.IdAgenda ?? 0;
+            }
+
+            ViewBag.AgendaSeleccionadaId = agendaSel;
             return View(perfil);
         }
 

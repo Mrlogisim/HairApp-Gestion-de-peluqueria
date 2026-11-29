@@ -1,0 +1,708 @@
+/* Estilos encapsulados exclusivamente para el módulo de Peluqueros */
+.pel-page {
+    --pel-bg: #f5f6f9;
+    --pel-ink: #192235;
+    --pel-muted: #697386;
+    --pel-line: #e4e8ef;
+    --pel-accent: #3256b5;
+    --pel-accent-hover: #26489f;
+    --pel-accent-soft: #eef2ff;
+    --pel-navy: #142036;
+    --pel-card: #ffffff;
+    --pel-ok: #177c58;
+    --pel-ok-bg: #e8f8f0;
+    --pel-danger: #b73245;
+    --pel-danger-bg: #fff0f1;
+    --pel-warn: #ae7315;
+    --pel-warn-bg: #fff6df;
+    --pel-shadow: 0 10px 30px rgba(28, 40, 68, 0.045);
+
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0.75rem 0.5rem 2.5rem;
+    color: var(--pel-ink);
+}
+
+.pel-crumb {
+    color: #8792a4;
+    font-size: 0.8rem;
+    margin-bottom: 0.75rem;
+}
+
+.pel-crumb a {
+    color: #6c7a91;
+    text-decoration: none;
+}
+
+.pel-crumb a:hover {
+    color: var(--pel-accent);
+}
+
+.pel-crumb span {
+    color: #394c70;
+    font-weight: 600;
+}
+
+.pel-pagehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.35rem;
+}
+
+.pel-title {
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 0 0 0.25rem;
+    color: var(--pel-ink);
+}
+
+.pel-subtitle {
+    margin: 0;
+    color: var(--pel-muted);
+    font-size: 0.875rem;
+}
+
+.pel-btn-row {
+    display: flex;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.pel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+    border-radius: 9px;
+    padding: 0.55rem 0.9rem;
+    min-height: 38px;
+    border: 1px solid var(--pel-line);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: #ffffff;
+    color: #35445b;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pel-btn:hover {
+    background: #f4f6fa;
+    color: var(--pel-ink);
+}
+
+.pel-btn-primary {
+    background: var(--pel-accent);
+    color: #ffffff;
+    border-color: var(--pel-accent);
+}
+
+.pel-btn-primary:hover {
+    background: var(--pel-accent-hover);
+    border-color: var(--pel-accent-hover);
+    color: #ffffff;
+}
+
+.pel-btn-danger {
+    background: var(--pel-danger);
+    color: #ffffff;
+    border-color: var(--pel-danger);
+}
+
+.pel-btn-danger:hover {
+    background: #9c2738;
+    border-color: #9c2738;
+    color: #ffffff;
+}
+
+.pel-btn-ghost-danger {
+    color: var(--pel-danger);
+    border-color: #f3cfd4;
+    background: #ffffff;
+}
+
+.pel-btn-ghost-danger:hover:not(:disabled) {
+    background: var(--pel-danger-bg);
+    color: var(--pel-danger);
+}
+
+.pel-btn-ghost-danger:disabled,
+.pel-btn:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+
+.pel-btn-sm {
+    padding: 0.4rem 0.72rem;
+    min-height: 32px;
+    font-size: 0.76rem;
+}
+
+.pel-card {
+    background: var(--pel-card);
+    border: 1px solid var(--pel-line);
+    border-radius: 15px;
+    box-shadow: var(--pel-shadow);
+    overflow: hidden;
+}
+
+.pel-card-header {
+    padding: 1rem 1.35rem;
+    border-bottom: 1px solid var(--pel-line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: #ffffff;
+}
+
+.pel-card-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    margin: 0;
+    color: var(--pel-ink);
+}
+
+.pel-card-body {
+    padding: 1.35rem;
+}
+
+.pel-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.95rem;
+    margin-bottom: 1.15rem;
+}
+
+.pel-stat {
+    padding: 1.05rem 1.2rem;
+}
+
+.pel-stat small {
+    display: block;
+    color: #7f8da2;
+    font-size: 0.74rem;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+}
+
+.pel-stat strong {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--pel-ink);
+}
+
+.pel-profile-head {
+    padding: 1.35rem;
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    margin-bottom: 1.1rem;
+    flex-wrap: wrap;
+}
+
+.pel-avatar {
+    width: 74px;
+    height: 74px;
+    border-radius: 18px;
+    background: linear-gradient(140deg, #c8d6e6, #eef0f4);
+    color: #4e617e;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid var(--pel-line);
+}
+
+.pel-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.pel-index-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: #ecf0f8;
+    color: #4c668b;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid #dfe5f0;
+}
+
+.pel-index-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.pel-profile-name {
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin: 0 0 0.2rem;
+}
+
+.pel-profile-meta {
+    font-size: 0.8125rem;
+    color: #728097;
+    margin: 0 0 0.55rem;
+}
+
+.pel-profile-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.pel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.62rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pel-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.pel-badge-success {
+    background: var(--pel-ok-bg);
+    color: var(--pel-ok);
+}
+
+.pel-badge-info {
+    background: #eaf0ff;
+    color: #3154a9;
+}
+
+.pel-badge-warning {
+    background: var(--pel-warn-bg);
+    color: var(--pel-warn);
+}
+
+.pel-badge-muted {
+    background: #f0f2f5;
+    color: #667286;
+}
+
+.pel-badge-danger {
+    background: var(--pel-danger-bg);
+    color: var(--pel-danger);
+}
+
+.pel-tabs {
+    border-bottom: 1px solid var(--pel-line);
+    display: flex;
+    gap: 1.5rem;
+    margin: 0.4rem 0 1.4rem;
+    overflow-x: auto;
+}
+
+.pel-tab {
+    padding: 0.78rem 0.25rem 0.9rem;
+    color: #7b879b;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.pel-tab:hover {
+    color: var(--pel-ink);
+}
+
+.pel-tab.active {
+    color: var(--pel-accent);
+    border-bottom-color: var(--pel-accent);
+}
+
+.pel-grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem;
+}
+
+.pel-summary-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.75fr;
+    gap: 1.15rem;
+    align-items: start;
+}
+
+.pel-kv {
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr;
+    gap: 0.75rem;
+    font-size: 0.84rem;
+    border-bottom: 1px solid #f0f2f6;
+    padding: 0.65rem 0;
+}
+
+.pel-kv:last-child {
+    border-bottom: 0;
+}
+
+.pel-kv label {
+    color: #7c899b;
+    margin: 0;
+}
+
+.pel-kv strong {
+    font-weight: 600;
+    color: var(--pel-ink);
+    word-break: break-word;
+}
+
+.pel-pill {
+    font-size: 0.75rem;
+    border: 1px solid #dbe3f0;
+    color: #3f4f6b;
+    padding: 0.35rem 0.62rem;
+    border-radius: 7px;
+    background: #fafbff;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0.35rem 0.45rem 0;
+}
+
+.pel-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0.25rem 0 1rem;
+}
+
+.pel-section-head h3 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.pel-section-head p {
+    margin: 0.25rem 0 0;
+    color: #7e8a9b;
+    font-size: 0.8125rem;
+}
+
+.pel-agenda-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.pel-agenda-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1.15rem;
+    padding: 1.05rem 1.25rem;
+}
+
+.pel-agenda-title {
+    font-weight: 700;
+    font-size: 0.94rem;
+    margin: 0 0 0.25rem;
+}
+
+.pel-agenda-date {
+    font-size: 0.8125rem;
+    color: #6d7a8d;
+    margin: 0;
+}
+
+.pel-agenda-info {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.pel-agenda-actions {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.pel-caption {
+    font-size: 0.78rem;
+    color: #8491a2;
+}
+
+.pel-notice {
+    border: 1px solid #e4eaf4;
+    border-radius: 10px;
+    background: #f8faff;
+    padding: 0.85rem 1rem;
+    color: #5b6a82;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    margin-top: 1rem;
+}
+
+.pel-danger-note {
+    background: #fff6f6;
+    border: 1px solid #f4dadd;
+    color: #77545b;
+    padding: 0.85rem 1rem;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    line-height: 1.55;
+}
+
+.pel-empty {
+    padding: 2.2rem 1.25rem;
+    color: #708095;
+    text-align: center;
+    font-size: 0.875rem;
+}
+
+.pel-daycards {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.pel-day {
+    background: #ffffff;
+    border: 1px solid var(--pel-line);
+    border-radius: 11px;
+    min-height: 138px;
+    padding: 0.75rem 0.6rem;
+}
+
+.pel-day h4 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin: 0 0 0.75rem;
+    color: #526178;
+}
+
+.pel-day.pel-none {
+    background: #f9fafc;
+}
+
+.pel-day-empty {
+    display: block;
+    font-size: 0.72rem;
+    color: #9aa5b5;
+}
+
+.pel-time-slot {
+    background: var(--pel-accent-soft);
+    color: #294c9c;
+    border-radius: 7px;
+    font-size: 0.72rem;
+    padding: 0.48rem 0.38rem;
+    font-weight: 700;
+    margin-bottom: 0.38rem;
+    text-align: center;
+    border: 1px solid #dce5fd;
+}
+
+.pel-time-slot small {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    opacity: 0.82;
+    margin-top: 0.12rem;
+}
+
+.pel-exception-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid #edf0f6;
+    flex-wrap: wrap;
+}
+
+.pel-exception-row:last-child {
+    border-bottom: 0;
+}
+
+.pel-exception-row strong {
+    font-size: 0.88rem;
+    color: var(--pel-ink);
+}
+
+.pel-exception-row p {
+    font-size: 0.78rem;
+    color: #78879b;
+    margin: 0.25rem 0 0;
+}
+
+.pel-inline-select {
+    display: flex;
+    gap: 0.65rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.pel-inline-select label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #68778d;
+    margin: 0;
+}
+
+.pel-inline-select select {
+    min-width: 240px;
+}
+
+.pel-steps {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+}
+
+.pel-step {
+    background: #ffffff;
+    border: 1px solid #e1e7f0;
+    padding: 0.55rem 0.75rem;
+    border-radius: 9px;
+    color: #6f7c90;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.pel-step b {
+    color: var(--pel-accent);
+    margin-right: 0.25rem;
+}
+
+.pel-table {
+    margin-bottom: 0;
+    font-size: 0.83rem;
+}
+
+.pel-table thead th {
+    background: #f7f9fc;
+    color: #6d7b90;
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--pel-line);
+    padding: 0.75rem 0.9rem;
+    white-space: nowrap;
+}
+
+.pel-table tbody td {
+    padding: 0.85rem 0.9rem;
+    border-bottom: 1px solid #edf0f5;
+    vertical-align: middle;
+}
+
+.pel-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.pel-filterbar {
+    padding: 1rem 1.2rem;
+    margin-bottom: 1.15rem;
+}
+
+.pel-srv-item {
+    border: 1px solid var(--pel-line);
+    border-radius: 9px;
+    padding: 0.55rem 0.72rem;
+    background: #fcfdff;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pel-srv-item:hover {
+    border-color: #b7c7eb;
+    background: #f5f8ff;
+}
+
+.pel-photo-preview {
+    width: 68px;
+    height: 68px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 1px solid var(--pel-line);
+}
+
+@media (max-width: 1120px) {
+    .pel-agenda-card {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .pel-agenda-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
+    .pel-daycards {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .pel-summary-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 780px) {
+    .pel-grid2,
+    .pel-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .pel-agenda-card {
+        grid-template-columns: 1fr;
+    }
+
+    .pel-profile-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .pel-daycards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .pel-daycards {
+        grid-template-columns: 1fr;
+    }
+
+    .pel-agenda-actions .pel-btn {
+        flex: 1;
+    }
+}

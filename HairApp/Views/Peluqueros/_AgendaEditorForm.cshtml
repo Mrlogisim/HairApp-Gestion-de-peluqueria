@@ -1,0 +1,215 @@
+@using HairApp.Models
+@using HairApp.Models.ViewModels
+@using HairApp.Services
+@model AgendaFormularioVm
+
+@{
+    var accion = Model.EsEdicion ? "EditarAgenda" : "CrearAgenda";
+    var hoyMin = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow)).ToString("yyyy-MM-dd");
+    var requiereFechaHasta = !Model.EsEdicion || !Model.EsAgendaLegacySinFechaHasta;
+    var diasUnicosInicial = Model.Horarios.Select(h => h.DiaSemana).Distinct().Count();
+    var duracionInicial = Model.FechaHasta.HasValue
+        ? $"{(Model.FechaHasta.Value.DayNumber - Model.FechaDesde.DayNumber) + 1} día(s)"
+        : "Sin fecha final";
+}
+
+<div class="pel-crumb">
+    <a asp-action="Index">Peluqueros</a> /
+    <a asp-action="Details" asp-route-id="@Model.IdPeluquero" asp-route-tab="agendas">@Model.NombrePeluquero</a> /
+    <span>@(Model.EsEdicion ? $"Editar agenda #{Model.IdAgenda}" : "Nueva agenda")</span>
+</div>
+
+<div class="pel-pagehead">
+    <div>
+        <h1 class="pel-title">@(Model.EsEdicion ? $"Editar agenda #{Model.IdAgenda}" : "Nueva agenda laboral")</h1>
+        <p class="pel-subtitle">Configurá el período de vigencia y las franjas horarias semanales recurrentes de @Model.NombrePeluquero.</p>
+    </div>
+    <div class="pel-btn-row">
+        <a asp-action="Details" asp-route-id="@Model.IdPeluquero" asp-route-tab="agendas" class="pel-btn">
+            <i class="bi bi-arrow-left"></i> Volver a agendas
+        </a>
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+}
+
+<form asp-action="@accion" method="post" id="formAgendaEditor" class="pel-summary-grid">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="IdPeluquero" value="@Model.IdPeluquero" />
+    @if (Model.EsEdicion)
+    {
+        <input type="hidden" name="IdAgenda" value="@Model.IdAgenda" />
+    }
+
+    <div>
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+        }
+
+        <section class="pel-card mb-3">
+            <div class="pel-card-header">
+                <h2 class="pel-card-title"><i class="bi bi-calendar-range me-2 text-primary"></i>1. Información y vigencia de la agenda</h2>
+                @if (Model.EsEdicion && !string.IsNullOrWhiteSpace(Model.SituacionTemporalActual))
+                {
+                    <span class="pel-badge pel-badge-info">Situación actual: @Model.SituacionTemporalActual</span>
+                }
+            </div>
+            <div class="pel-card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Vigencia desde *</label>
+                        @if (!Model.EsEdicion)
+                        {
+                            <input type="date" name="FechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM-dd")"
+                                   min="@hoyMin" class="form-control" required />
+                        }
+                        else
+                        {
+                            <input type="date" name="FechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM-dd")"
+                                   class="form-control" required />
+                        }
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">
+                            Vigencia hasta @(requiereFechaHasta ? "*" : "(opcional - agenda previa sin fin)")
+                        </label>
+                        @if (requiereFechaHasta)
+                        {
+                            <input type="date" name="FechaHasta" value="@(Model.FechaHasta?.ToString("yyyy-MM-dd"))"
+                                   class="form-control" required />
+                        }
+                        else
+                        {
+                            <input type="date" name="FechaHasta" value="@(Model.FechaHasta?.ToString("yyyy-MM-dd"))"
+                                   class="form-control" />
+                        }
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estado almacenado *</label>
+                        <select name="Estado" class="form-select" required>
+                            <option value="@EstadosRegistro.Activo" selected="@(Model.Estado == EstadosRegistro.Activo)">Activo</option>
+                            <option value="@EstadosRegistro.Inactivo" selected="@(Model.Estado == EstadosRegistro.Inactivo)">Inactivo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="alert alert-danger py-2 small d-none mt-3 mb-0" data-vigencia-error="true"></div>
+                <p class="pel-caption mb-0 mt-3">
+                    @if (!Model.EsEdicion)
+                    {
+                        <span>Las agendas nuevas deben comenzar hoy o en una fecha futura, con fecha final obligatoria y duración máxima de un año calendario.</span>
+                    }
+                    else
+                    {
+                        <span>Las agendas vigentes iniciadas anteriormente pueden editarse sin rechazar su fecha inicial histórica, preservando horarios no modificados y excepciones.</span>
+                    }
+                </p>
+            </div>
+        </section>
+
+        <section class="pel-card">
+            <div class="pel-card-header">
+                <h2 class="pel-card-title"><i class="bi bi-clock-history me-2 text-primary"></i>2. Horarios semanales recurrentes</h2>
+                <button type="button" class="pel-btn pel-btn-sm btn-agregar-horario" data-target="#tbodyHorariosAgendaEditor">
+                    <i class="bi bi-plus-circle"></i> Agregar franja
+                </button>
+            </div>
+            <div class="pel-card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle pel-table" data-horario-table="true" data-error-box="#horariosErrorAgendaEditor">
+                        <thead>
+                            <tr>
+                                <th>Día</th>
+                                <th>Tipo de turno</th>
+                                <th>Desde</th>
+                                <th>Hasta</th>
+                                <th class="text-center" width="68">Quitar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyHorariosAgendaEditor" data-horario-list="Horarios">
+                            @for (int i = 0; i < Model.Horarios.Count; i++)
+                            {
+                                var h = Model.Horarios[i];
+                                <tr class="horario-row">
+                                    <td>
+                                        <input type="hidden" name="Horarios[@i].IdHorarioDetalle" value="@h.IdHorarioDetalle" data-field="IdHorarioDetalle" />
+                                        <select name="Horarios[@i].DiaSemana" class="form-select form-select-sm" data-field="DiaSemana" required>
+                                            @foreach (var d in DiasSemanaIso.Todos)
+                                            {
+                                                <option value="@d" selected="@(h.DiaSemana == d)">@DiasSemanaIso.Nombre(d)</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select name="Horarios[@i].TipoTurno" class="form-select form-select-sm" data-field="TipoTurno" required>
+                                            @foreach (var tt in TiposTurnoHorario.Todos)
+                                            {
+                                                <option value="@tt" selected="@(h.TipoTurno == tt)">@tt</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="time" name="Horarios[@i].HoraInicio" value="@h.HoraInicio.ToString("HH:mm")" class="form-control form-control-sm" data-field="HoraInicio" required />
+                                    </td>
+                                    <td>
+                                        <input type="time" name="Horarios[@i].HoraFin" value="@h.HoraFin.ToString("HH:mm")" class="form-control form-control-sm" data-field="HoraFin" required />
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="pel-btn pel-btn-sm pel-btn-ghost-danger btn-quitar-fila" title="Quitar franja">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div id="horariosErrorAgendaEditor" class="alert alert-danger py-2 small d-none mt-2 mb-0"></div>
+                <p class="pel-caption mb-0 mt-3">
+                    Podés cargar múltiples franjas no superpuestas en el mismo día. Los días sin franjas quedan como no laborables.
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <aside id="pel-agenda-resumen-panel">
+        <div class="pel-card mb-3">
+            <div class="pel-card-header">
+                <h3 class="pel-card-title">Resumen de planificación</h3>
+            </div>
+            <div class="pel-card-body">
+                <div class="pel-kv"><label>Peluquero</label><strong>@Model.NombrePeluquero</strong></div>
+                <div class="pel-kv"><label>Agenda</label><strong>@(Model.EsEdicion ? $"#{Model.IdAgenda}" : "Nueva")</strong></div>
+                <div class="pel-kv"><label>Estado seleccionado</label><strong id="res-agenda-estado">@Model.Estado</strong></div>
+                <div class="pel-kv"><label>Duración</label><strong id="res-agenda-duracion">@duracionInicial</strong></div>
+                <div class="pel-kv"><label>Franjas configuradas</label><strong id="res-agenda-franjas">@Model.Horarios.Count</strong></div>
+                <div class="pel-kv"><label>Días con horario</label><strong id="res-agenda-dias">@diasUnicosInicial día(s)</strong></div>
+                @if (Model.EsEdicion)
+                {
+                    <div class="pel-kv"><label>Excepciones vinculadas</label><strong>@Model.CantidadExcepcionesExistentes</strong></div>
+                }
+                <p class="pel-caption mb-0 mt-3">
+                    Las excepciones horarias se administran desde la pestaña <strong>Excepciones</strong> en Detalles y se conservan al guardar la agenda.
+                </p>
+            </div>
+        </div>
+
+        <div class="pel-notice mb-3">
+            <i class="bi bi-shield-check me-1"></i>
+            Antes de confirmar, HairApp validará superposiciones entre agendas activas, coherencia con excepciones existentes y cobertura de turnos futuros reservados o confirmados.
+        </div>
+
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="Details" asp-route-id="@Model.IdPeluquero" asp-route-tab="agendas" class="pel-btn">Cancelar</a>
+            <button type="submit" class="pel-btn pel-btn-primary">
+                <i class="bi bi-save"></i> @(Model.EsEdicion ? "Guardar cambios" : "Crear agenda")
+            </button>
+        </div>
+    </aside>
+</form>

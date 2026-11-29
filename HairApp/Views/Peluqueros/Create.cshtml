@@ -1,22 +1,33 @@
 @using HairApp.Models
 @using HairApp.Models.ViewModels
+@using HairApp.Services
 @model PeluqueroCrearDto
 
 @{
     ViewData["Title"] = "Nuevo Peluquero";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var serviciosActivos = ViewBag.ServiciosActivos as List<Servicio> ?? new List<Servicio>();
+    var hoyMin = DateOnly.FromDateTime(AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow)).ToString("yyyy-MM-dd");
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+@section Styles {
+    <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+}
+
+<div class="pel-page">
+    <div class="pel-crumb">
+        <a asp-action="Index">Peluqueros</a> / <span>Alta de peluquero</span>
+    </div>
+
+    <div class="pel-pagehead">
         <div>
-            <a asp-action="Index" class="btn btn-outline-secondary btn-sm mb-2">
-                <i class="bi bi-arrow-left me-1"></i>Volver a Peluqueros
+            <h1 class="pel-title">Alta interna de peluquero</h1>
+            <p class="pel-subtitle">Registro atómico: cuenta Identity, datos laborales, servicios opcionales y agenda inicial obligatoria.</p>
+        </div>
+        <div class="pel-btn-row">
+            <a asp-action="Index" class="pel-btn">
+                <i class="bi bi-arrow-left"></i> Volver al listado
             </a>
-            <h2 class="fw-bold text-primary mb-0">
-                <i class="bi bi-person-plus me-2"></i>Alta Interna de Peluquero
-            </h2>
         </div>
     </div>
 
@@ -28,6 +39,15 @@
         </div>
     }
 
+    <div class="pel-steps">
+        <div class="pel-step"><b>01</b> Datos personales y cuenta</div>
+        <div class="pel-step"><b>02</b> Información profesional</div>
+        <div class="pel-step"><b>03</b> Servicios habilitados</div>
+        <div class="pel-step"><b>04</b> Agenda obligatoria</div>
+        <div class="pel-step"><b>05</b> Horarios semanales</div>
+        <div class="pel-step"><b>06</b> Excepciones iniciales</div>
+    </div>
+
     <form asp-action="Create" method="post" enctype="multipart/form-data" id="formCrearPeluquero">
         @Html.AntiForgeryToken()
 
@@ -36,166 +56,176 @@
             <div asp-validation-summary="All" class="alert alert-danger"></div>
         }
 
-        @* 1. Cuenta de Usuario *@
-        <div class="card shadow-sm mb-3">
-            <div class="card-header bg-primary text-white fw-bold">
-                <i class="bi bi-person-vcard me-2"></i>1. Datos Personales y Cuenta de Acceso (Rol: Peluquero)
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label asp-for="Nombre" class="form-label">Nombre *</label>
-                        <input asp-for="Nombre" class="form-control" required maxlength="100" />
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="Apellido" class="form-label">Apellido *</label>
-                        <input asp-for="Apellido" class="form-control" required maxlength="100" />
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="Dni" class="form-label">DNI *</label>
-                        <input asp-for="Dni" id="dniCrear" class="form-control" required maxlength="20" placeholder="Ej: 30123456" />
-                        <div class="invalid-feedback" id="dniErrorCrear"></div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <label asp-for="Telefono" class="form-label">Teléfono *</label>
-                        <input asp-for="Telefono" id="telefonoCrear" class="form-control" required maxlength="30" placeholder="Ej: 11 5555-1234" />
-                        <div class="invalid-feedback" id="telefonoErrorCrear"></div>
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="Email" class="form-label">Correo electrónico *</label>
-                        <input asp-for="Email" id="emailCrear" type="email" class="form-control" required maxlength="254" placeholder="peluquero@hairapp.com" />
-                        <div class="invalid-feedback" id="emailErrorCrear"></div>
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="Estado" class="form-label">Estado inicial *</label>
-                        <select asp-for="Estado" class="form-select">
-                            <option value="@EstadosRegistro.Activo">Activo</option>
-                            <option value="@EstadosRegistro.Inactivo">Inactivo</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-4">
-                        <label asp-for="Password" class="form-label">Contraseña inicial *</label>
-                        <input asp-for="Password" type="password" class="form-control" required minlength="6" maxlength="100" autocomplete="new-password" />
-                    </div>
-                    <div class="col-md-4">
-                        <label asp-for="ConfirmPassword" class="form-label">Confirmar contraseña *</label>
-                        <input asp-for="ConfirmPassword" type="password" class="form-control" required minlength="6" maxlength="100" autocomplete="new-password" />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Foto de perfil (archivo opcional)</label>
-                        <input type="file" name="fotoArchivo" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-                        <input type="hidden" asp-for="FotoPerfil" />
-                    </div>
+        <div class="pel-grid2 mb-3">
+            @* 1. Cuenta de Usuario *@
+            <section class="pel-card">
+                <div class="pel-card-header">
+                    <h2 class="pel-card-title"><i class="bi bi-person-vcard me-2 text-primary"></i>1. Datos personales y cuenta de acceso</h2>
                 </div>
-            </div>
-        </div>
-
-        @* 2. Datos Profesionales *@
-        <div class="card shadow-sm mb-3">
-            <div class="card-header bg-light fw-bold">
-                <i class="bi bi-briefcase me-2"></i>2. Información Profesional
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label asp-for="FechaContratacion" class="form-label">Fecha de contratación</label>
-                        <input asp-for="FechaContratacion" type="date" class="form-control" />
-                    </div>
-                    <div class="col-md-3">
-                        <label asp-for="Comision" class="form-label">Comisión (%) *</label>
-                        <input asp-for="Comision" type="number" step="0.01" min="0" max="100" class="form-control" required />
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="Especialidad" class="form-label">Especialidad descriptiva</label>
-                        <input asp-for="Especialidad" class="form-control" maxlength="100" placeholder="Ej: Colorimetría y cortes masculinos" />
-                        <div class="form-text">Atributo descriptivo; los servicios habilitados para turnos se definen abajo.</div>
-                    </div>
-                    <div class="col-12">
-                        <label asp-for="Descripcion" class="form-label">Descripción profesional</label>
-                        <textarea asp-for="Descripcion" class="form-control" rows="2" maxlength="1000"></textarea>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        @* 3. Servicios Asociados (Opcionales) *@
-        <div class="card shadow-sm mb-3">
-            <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="fw-bold"><i class="bi bi-scissors me-2"></i>3. Servicios Asociados (Opcional)</span>
-                <input type="text" class="form-control form-control-sm" style="max-width:260px;"
-                       placeholder="Filtrar servicios activos..." data-srv-filter="crear" />
-            </div>
-            <div class="card-body" style="max-height:220px; overflow-y:auto;">
-                @if (serviciosActivos.Any())
-                {
-                    <div class="row g-2" id="lista-servicios-crear">
-                        @foreach (var srv in serviciosActivos)
-                        {
-                            var marcado = Model.ServiciosIds?.Contains(srv.Id_servicio) == true;
-                            <div class="col-md-4 srv-check-item" data-srv-group="crear" data-srv-name="@srv.Nombre.ToLowerInvariant()">
-                                <div class="form-check border rounded p-2">
-                                    <input class="form-check-input ms-0 me-2" type="checkbox" name="ServiciosIds"
-                                           value="@srv.Id_servicio" id="crear-srv-@srv.Id_servicio"
-                                           @(marcado ? "checked" : "") />
-                                    <label class="form-check-label" for="crear-srv-@srv.Id_servicio">
-                                        <strong>@srv.Nombre</strong>
-                                        <small class="d-block text-muted">@srv.Duracion min · $@srv.Precio.ToString("N2")</small>
-                                    </label>
+                <div class="pel-card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Nombre" class="form-label small fw-semibold">Nombre *</label>
+                            <input asp-for="Nombre" class="form-control" required maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Apellido" class="form-label small fw-semibold">Apellido *</label>
+                            <input asp-for="Apellido" class="form-control" required maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Dni" class="form-label small fw-semibold">DNI *</label>
+                            <input asp-for="Dni" id="dniCrear" class="form-control" required maxlength="20" placeholder="Ej: 30123456" />
+                            <div class="invalid-feedback" id="dniErrorCrear"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Telefono" class="form-label small fw-semibold">Teléfono *</label>
+                            <input asp-for="Telefono" id="telefonoCrear" class="form-control" required maxlength="30" placeholder="Ej: 11 5555-1234" />
+                            <div class="invalid-feedback" id="telefonoErrorCrear"></div>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="Email" class="form-label small fw-semibold">Correo electrónico *</label>
+                            <input asp-for="Email" id="emailCrear" type="email" class="form-control" required maxlength="254" placeholder="peluquero@hairapp.com" />
+                            <div class="invalid-feedback" id="emailErrorCrear"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Estado" class="form-label small fw-semibold">Estado inicial *</label>
+                            <select asp-for="Estado" class="form-select">
+                                <option value="@EstadosRegistro.Activo">Activo</option>
+                                <option value="@EstadosRegistro.Inactivo">Inactivo</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label small fw-semibold">Contraseña inicial *</label>
+                            <input asp-for="Password" type="password" class="form-control" required minlength="6" maxlength="100" autocomplete="new-password" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ConfirmPassword" class="form-label small fw-semibold">Confirmar contraseña *</label>
+                            <input asp-for="ConfirmPassword" type="password" class="form-control" required minlength="6" maxlength="100" autocomplete="new-password" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Fotografía de perfil (opcional)</label>
+                            <div class="d-flex align-items-center gap-3">
+                                <div id="previewFotoCrear">
+                                    @if (!string.IsNullOrWhiteSpace(Model.FotoPerfil))
+                                    {
+                                        <img src="@Model.FotoPerfil" alt="Foto actual" class="pel-photo-preview" />
+                                    }
+                                </div>
+                                <div class="flex-grow-1">
+                                    <input type="file" name="fotoArchivo" class="form-control" accept=".jpg,.jpeg,.png,.webp" data-preview-target="#previewFotoCrear" />
+                                    <input type="hidden" asp-for="FotoPerfil" />
+                                    <div class="form-text">Formatos JPG, PNG o WEBP (máximo 2 MB).</div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            @* 2. Datos Profesionales + 3. Servicios *@
+            <div class="d-flex flex-column gap-3">
+                <section class="pel-card">
+                    <div class="pel-card-header">
+                        <h2 class="pel-card-title"><i class="bi bi-briefcase me-2 text-primary"></i>2. Información profesional</h2>
+                    </div>
+                    <div class="pel-card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="FechaContratacion" class="form-label small fw-semibold">Fecha de contratación</label>
+                                <input asp-for="FechaContratacion" type="date" class="form-control" />
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Comision" class="form-label small fw-semibold">Comisión (%) *</label>
+                                <input asp-for="Comision" type="number" step="0.01" min="0" max="100" class="form-control" required />
+                            </div>
+                            <div class="col-12">
+                                <label asp-for="Descripcion" class="form-label small fw-semibold">Descripción profesional</label>
+                                <textarea asp-for="Descripcion" class="form-control" rows="2" maxlength="1000" placeholder="Trayectoria, perfil técnico o notas laborales..."></textarea>
+                            </div>
+                        </div>
+                        <p class="pel-caption mb-0 mt-2">Los servicios que puede realizar el profesional se asignan mediante <code>PeluqueroServicio</code>.</p>
+                    </div>
+                </section>
+
+                <section class="pel-card flex-grow-1">
+                    <div class="pel-card-header">
+                        <h2 class="pel-card-title"><i class="bi bi-scissors me-2 text-primary"></i>3. Servicios habilitados (opcional)</h2>
+                        <input type="text" class="form-control form-control-sm" style="max-width:210px;"
+                               placeholder="Filtrar servicios..." data-srv-filter="crear" />
+                    </div>
+                    <div class="pel-card-body" style="max-height:245px; overflow-y:auto;">
+                        @if (serviciosActivos.Any())
+                        {
+                            <div class="row g-2">
+                                @foreach (var srv in serviciosActivos)
+                                {
+                                    var checkedSrv = Model.ServiciosIds?.Contains(srv.Id_servicio) == true;
+                                    <div class="col-sm-6 srv-check-item" data-srv-group="crear" data-srv-name="@srv.Nombre.ToLowerInvariant()">
+                                        <label class="pel-srv-item d-flex align-items-start gap-2 w-100 mb-0" style="cursor:pointer;">
+                                            <input class="form-check-input mt-1" type="checkbox"
+                                                   name="ServiciosIds" value="@srv.Id_servicio"
+                                                   checked="@checkedSrv" />
+                                            <span>
+                                                <strong class="d-block small">@srv.Nombre</strong>
+                                                <small class="pel-caption">$@srv.Precio.ToString("N2") · @srv.Duracion min</small>
+                                            </span>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="pel-caption mb-0">No hay servicios activos disponibles actualmente.</p>
                         }
                     </div>
-                }
-                else
-                {
-                    <p class="text-muted small mb-0">No hay servicios activos disponibles para asociar en este momento.</p>
-                }
+                </section>
             </div>
         </div>
 
-        @* 4. Agenda Laboral Obligatoria + Horarios Semanales *@
-        <div class="card shadow-sm mb-3">
-            <div class="card-header bg-info text-dark fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-calendar-week me-2"></i>4. Agenda Laboral y Horarios Semanales (Obligatorio en Alta)</span>
-                <button type="button" class="btn btn-sm btn-dark btn-agregar-horario" data-target="#horarios-crear-tbody" data-prefix="Horarios">
-                    <i class="bi bi-plus-circle me-1"></i>Agregar Bloque
+        @* 4 y 5. Agenda Inicial Obligatoria + Horarios Semanales *@
+        <section class="pel-card mb-3">
+            <div class="pel-card-header">
+                <h2 class="pel-card-title"><i class="bi bi-calendar-week me-2 text-primary"></i>4 y 5. Agenda laboral inicial (obligatoria) y horarios semanales</h2>
+                <button type="button" class="pel-btn pel-btn-sm btn-agregar-horario" data-target="#tbodyHorariosCrear">
+                    <i class="bi bi-plus-circle"></i> Agregar franja
                 </button>
             </div>
-            <div class="card-body">
+            <div class="pel-card-body">
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
-                        <label asp-for="AgendaFechaDesde" class="form-label">Vigencia desde *</label>
-                        <input asp-for="AgendaFechaDesde" type="date" class="form-control" required />
+                        <label asp-for="AgendaFechaDesde" class="form-label small fw-semibold">Vigencia desde *</label>
+                        <input asp-for="AgendaFechaDesde" type="date" class="form-control" min="@hoyMin" required />
                     </div>
                     <div class="col-md-4">
-                        <label asp-for="AgendaFechaHasta" class="form-label">Vigencia hasta (opcional)</label>
-                        <input asp-for="AgendaFechaHasta" type="date" class="form-control" />
+                        <label asp-for="AgendaFechaHasta" class="form-label small fw-semibold">Vigencia hasta *</label>
+                        <input asp-for="AgendaFechaHasta" type="date" class="form-control" required />
                     </div>
                     <div class="col-md-4">
-                        <label asp-for="AgendaEstado" class="form-label">Estado agenda *</label>
+                        <label asp-for="AgendaEstado" class="form-label small fw-semibold">Estado inicial de la agenda</label>
                         <select asp-for="AgendaEstado" class="form-select">
                             <option value="@EstadosRegistro.Activo">Activo</option>
                             <option value="@EstadosRegistro.Inactivo">Inactivo</option>
                         </select>
                     </div>
                 </div>
-
-                <div id="horarios-crear-error" class="alert alert-danger d-none py-2 small"></div>
+                <div class="alert alert-danger py-2 small d-none" data-vigencia-error="true"></div>
+                <div class="pel-caption mb-3">
+                    Las agendas nuevas no pueden comenzar en fechas pasadas. Se permiten agendas desde un día hasta un año calendario de duración.
+                </div>
 
                 <div class="table-responsive">
-                    <table class="table table-sm table-bordered align-middle mb-0" data-horario-table="true" data-error-box="#horarios-crear-error">
-                        <thead class="table-light">
+                    <table class="table table-bordered align-middle pel-table" data-horario-table="true" data-error-box="#horariosErrorCrear">
+                        <thead>
                             <tr>
                                 <th>Día de la semana</th>
-                                <th>Tipo de turno</th>
+                                <th>Tipo de turno (descriptivo)</th>
                                 <th>Hora inicio</th>
                                 <th>Hora fin</th>
-                                <th width="70" class="text-center">Quitar</th>
+                                <th class="text-center" width="72">Quitar</th>
                             </tr>
                         </thead>
-                        <tbody id="horarios-crear-tbody" data-horario-list="Horarios">
+                        <tbody id="tbodyHorariosCrear" data-horario-list="Horarios">
                             @for (int i = 0; i < (Model.Horarios?.Count ?? 0); i++)
                             {
                                 var h = Model.Horarios![i];
@@ -211,22 +241,20 @@
                                     </td>
                                     <td>
                                         <select name="Horarios[@i].TipoTurno" class="form-select form-select-sm" data-field="TipoTurno" required>
-                                            @foreach (var t in TiposTurnoHorario.Todos)
+                                            @foreach (var tt in TiposTurnoHorario.Todos)
                                             {
-                                                <option value="@t" selected="@(h.TipoTurno == t)">@t</option>
+                                                <option value="@tt" selected="@(h.TipoTurno == tt)">@tt</option>
                                             }
                                         </select>
                                     </td>
                                     <td>
-                                        <input type="time" name="Horarios[@i].HoraInicio" value="@h.HoraInicio.ToString("HH:mm")"
-                                               class="form-control form-control-sm" data-field="HoraInicio" required />
+                                        <input type="time" name="Horarios[@i].HoraInicio" value="@h.HoraInicio.ToString("HH:mm")" class="form-control form-control-sm" data-field="HoraInicio" required />
                                     </td>
                                     <td>
-                                        <input type="time" name="Horarios[@i].HoraFin" value="@h.HoraFin.ToString("HH:mm")"
-                                               class="form-control form-control-sm" data-field="HoraFin" required />
+                                        <input type="time" name="Horarios[@i].HoraFin" value="@h.HoraFin.ToString("HH:mm")" class="form-control form-control-sm" data-field="HoraFin" required />
                                     </td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-outline-danger btn-sm btn-quitar-fila">
+                                        <button type="button" class="pel-btn pel-btn-sm pel-btn-ghost-danger btn-quitar-fila">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
@@ -235,49 +263,48 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="horariosErrorCrear" class="alert alert-danger py-2 small d-none mt-2"></div>
             </div>
-        </div>
+        </section>
 
-        @* 5. Excepciones Iniciales (Opcionales) *@
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-calendar-x me-2"></i>5. Excepciones Horarias Iniciales (Opcional)</span>
-                <button type="button" class="btn btn-sm btn-outline-secondary btn-agregar-excepcion" data-target="#excepciones-crear-tbody">
-                    <i class="bi bi-plus-circle me-1"></i>Agregar Excepción
+        @* 6. Excepciones Iniciales (Opcional) *@
+        <section class="pel-card mb-4">
+            <div class="pel-card-header">
+                <h2 class="pel-card-title"><i class="bi bi-calendar-x me-2 text-primary"></i>6. Excepciones iniciales (opcional)</h2>
+                <button type="button" class="pel-btn pel-btn-sm btn-agregar-excepcion" data-target="#tbodyExcepcionesCrear">
+                    <i class="bi bi-plus-circle"></i> Agregar excepción
                 </button>
             </div>
-            <div class="card-body">
+            <div class="pel-card-body">
                 <div class="table-responsive">
-                    <table class="table table-sm table-bordered align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="table table-bordered align-middle pel-table">
+                        <thead>
                             <tr>
-                                <th>Fecha y hora inicio</th>
-                                <th>Fecha y hora fin</th>
+                                <th>Desde (fecha y hora local)</th>
+                                <th>Hasta (fecha y hora local)</th>
                                 <th>Motivo</th>
-                                <th width="70" class="text-center">Quitar</th>
+                                <th class="text-center" width="72">Quitar</th>
                             </tr>
                         </thead>
-                        <tbody id="excepciones-crear-tbody" data-excepcion-list="ExcepcionesIniciales">
+                        <tbody id="tbodyExcepcionesCrear" data-excepcion-list="ExcepcionesIniciales">
                             @for (int i = 0; i < (Model.ExcepcionesIniciales?.Count ?? 0); i++)
                             {
                                 var ex = Model.ExcepcionesIniciales![i];
                                 <tr class="excepcion-row">
                                     <td>
                                         <input type="datetime-local" name="ExcepcionesIniciales[@i].FechaDesde"
-                                               value="@(ex.FechaDesde == default ? "" : ex.FechaDesde.ToString("yyyy-MM-ddTHH:mm"))"
-                                               class="form-control form-control-sm" data-field="FechaDesde" />
+                                               value="@ex.FechaDesde.ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" data-field="FechaDesde" required />
                                     </td>
                                     <td>
                                         <input type="datetime-local" name="ExcepcionesIniciales[@i].FechaHasta"
-                                               value="@(ex.FechaHasta == default ? "" : ex.FechaHasta.ToString("yyyy-MM-ddTHH:mm"))"
-                                               class="form-control form-control-sm" data-field="FechaHasta" />
+                                               value="@ex.FechaHasta.ToString("yyyy-MM-ddTHH:mm")" class="form-control form-control-sm" data-field="FechaHasta" required />
                                     </td>
                                     <td>
                                         <input type="text" name="ExcepcionesIniciales[@i].Motivo" value="@ex.Motivo"
-                                               maxlength="150" class="form-control form-control-sm" data-field="Motivo" placeholder="Licencia, capacitación..." />
+                                               class="form-control form-control-sm" data-field="Motivo" maxlength="150" required />
                                     </td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-outline-danger btn-sm btn-quitar-fila">
+                                        <button type="button" class="pel-btn pel-btn-sm pel-btn-ghost-danger btn-quitar-fila">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </td>
@@ -286,13 +313,16 @@
                         </tbody>
                     </table>
                 </div>
+                <p class="pel-caption mb-0 mt-2">
+                    Permite cargar vacaciones o bloqueos ya programados dentro de la vigencia de la agenda inicial.
+                </p>
             </div>
-        </div>
+        </section>
 
-        <div class="d-flex justify-content-end gap-2 mb-5">
-            <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
-            <button type="submit" class="btn btn-success px-4">
-                <i class="bi bi-check-circle me-1"></i>Confirmar Alta de Peluquero
+        <div class="d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="pel-btn">Cancelar</a>
+            <button type="submit" class="pel-btn pel-btn-primary">
+                <i class="bi bi-check-circle"></i> Confirmar alta de peluquero
             </button>
         </div>
     </form>

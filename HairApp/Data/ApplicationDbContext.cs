@@ -166,6 +166,16 @@ namespace HairApp.Data
             modelBuilder.Entity<Peluquero>()
                 .HasOne(p => p.Usuario).WithMany(u => u.Peluqueros).HasForeignKey(p => p.IdUsuario);
 
+            // Agenda: Peluquero (1) ─── (N) AgendaPeluquero (un peluquero puede tener múltiples agendas)
+            modelBuilder.Entity<AgendaPeluquero>(b =>
+            {
+                b.HasOne(a => a.Peluquero)
+                    .WithMany(p => p.Agendas)
+                    .HasForeignKey(a => a.IdPeluquero)
+                    .OnDelete(DeleteBehavior.Restrict);
+                b.HasIndex(a => a.IdPeluquero).IsUnique(false);
+            });
+
             // ------------------------------------------------------------------
             // Datos históricos / trazabilidad: sin borrado en cascada (Restrict), salvo
             // las tablas asociativas ya existentes y las auxiliares de Identity.

@@ -479,10 +479,6 @@ namespace HairApp.Migrations
                         .HasColumnType("text")
                         .HasColumnName("descripcion");
 
-                    b.Property<string>("Especialidad")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<DateOnly?>("FechaContratacion")
                         .HasColumnType("date")
                         .HasColumnName("fecha_contratacion");

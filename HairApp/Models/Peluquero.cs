@@ -7,8 +7,9 @@ namespace HairApp.Models
 {
     /// <summary>
     /// Entidad "Peluquero" del modelo oficial 2026: id_peluquero, id_usuario, fecha_contratacion,
-    /// descripcion, comision, especialidad. Nombre/apellido/teléfono/email/estado viven en <see cref="Usuario"/>
+    /// descripcion, comision. Nombre/apellido/teléfono/email/estado viven en <see cref="Usuario"/>
     /// (propiedades [NotMapped] de conveniencia, decisión D-04).
+    /// Los servicios habilitados se gestionan mediante <see cref="PeluqueroServicio"/>.
     /// </summary>
     public class Peluquero
     {
@@ -33,10 +34,6 @@ namespace HairApp.Models
         [Column("comision")]
         [Precision(5, 2)]
         public decimal Comision { get; set; }
-
-        [Display(Name = "Especialidad")]
-        [StringLength(100)]
-        public string? Especialidad { get; set; }
 
         // ---- Accesos de conveniencia hacia Usuario (no se persisten en Peluqueros) ----
         [NotMapped]

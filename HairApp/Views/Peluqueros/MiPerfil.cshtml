@@ -1,3 +1,4 @@
+@using System.Text.Json
 @using HairApp.Models
 @using HairApp.Models.ViewModels
 @model PeluqueroMiPerfilVm
@@ -6,27 +7,68 @@
     ViewData["Title"] = "Mi Perfil - Peluquero";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var esActivo = Model.Estado == EstadosRegistro.Activo;
+    var agendaSeleccionadaId = ViewBag.AgendaSeleccionadaId is int sel && sel > 0
+        ? sel
+        : (Model.Agendas.FirstOrDefault()?.IdAgenda ?? 0);
+    var agendaSeleccionada = Model.Agendas.FirstOrDefault(a => a.IdAgenda == agendaSeleccionadaId)
+                             ?? Model.Agendas.FirstOrDefault();
+
+    var agendasPayload = Model.Agendas.Select(a => new
+    {
+        idAgenda = a.IdAgenda,
+        fechaDesde = a.FechaDesde.ToString("yyyy-MM-dd"),
+        fechaHasta = a.FechaHasta?.ToString("yyyy-MM-dd"),
+        estado = a.Estado,
+        situacionTemporal = a.SituacionTemporal,
+        horarios = a.HorariosSemanales.Select(h => new
+        {
+            idHorarioDetalle = h.IdHorarioDetalle,
+            diaSemana = h.DiaSemana,
+            diaNombre = h.DiaNombre,
+            tipoTurno = h.TipoTurno,
+            horaInicio = h.HoraInicio.ToString("HH:mm"),
+            horaFin = h.HoraFin.ToString("HH:mm")
+        }),
+        excepciones = a.Excepciones.Select(e => new
+        {
+            idExcepcion = e.IdExcepcion,
+            idAgenda = e.IdAgenda,
+            fechaDesdeInput = e.FechaDesdeLocal.ToString("yyyy-MM-ddTHH:mm"),
+            fechaHastaInput = e.FechaHastaLocal.ToString("yyyy-MM-ddTHH:mm"),
+            motivo = e.Motivo
+        })
+    });
+    var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <div class="d-flex align-items-center gap-3">
-            @if (!string.IsNullOrWhiteSpace(Model.DatosPersonales.FotoPerfil))
-            {
-                <img src="@Model.DatosPersonales.FotoPerfil" alt="Mi foto de perfil"
-                     class="rounded-circle object-fit-cover border" style="width:64px;height:64px;" />
-            }
-            else
-            {
-                <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
-                     style="width:64px;height:64px;font-size:1.5rem;">
-                    <i class="bi bi-person-badge"></i>
-                </div>
-            }
-            <div>
-                <h2 class="fw-bold text-primary mb-1">Mi Perfil Profesional</h2>
-                <span class="badge @(esActivo ? "bg-success" : "bg-secondary")">@Model.Estado</span>
-            </div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+}
+
+@functions {
+    private static string ObtenerIniciales(string? nombre, string? apellido)
+    {
+        var n = string.IsNullOrWhiteSpace(nombre) ? "" : nombre.Trim()[0].ToString().ToUpperInvariant();
+        var a = string.IsNullOrWhiteSpace(apellido) ? "" : apellido.Trim()[0].ToString().ToUpperInvariant();
+        return string.IsNullOrEmpty(n + a) ? "P" : n + a;
+    }
+
+    private static string ClaseSituacion(string situacion) => situacion switch
+    {
+        SituacionTemporalAgenda.Vigente => "pel-badge-success",
+        SituacionTemporalAgenda.Programada => "pel-badge-info",
+        SituacionTemporalAgenda.Finalizada => "pel-badge-muted",
+        _ => "pel-badge-muted"
+    };
+}
+
+<div class="pel-page">
+    <div class="pel-crumb">Mi Cuenta / <span>Mi Perfil Profesional</span></div>
+
+    <div class="pel-pagehead">
+        <div>
+            <h1 class="pel-title">Mi perfil profesional</h1>
+            <p class="pel-subtitle">Actualizá tus datos personales permitidos y consultá tu configuración laboral y agendas vigentes.</p>
         </div>
     </div>
 
@@ -45,187 +87,286 @@
         </div>
     }
 
-    <div class="row g-3 mb-4">
-        @* Edición controlada exclusivamente de datos personales permitidos *@
-        <div class="col-md-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-primary text-white fw-bold">
-                    <i class="bi bi-pencil me-2"></i>Mis Datos Personales (Editables)
-                </div>
-                <div class="card-body">
-                    <form asp-action="EditarMiPerfil" method="post" enctype="multipart/form-data">
-                        @Html.AntiForgeryToken()
-
-                        @if (!ViewData.ModelState.IsValid)
-                        {
-                            <div asp-validation-summary="All" class="alert alert-danger"></div>
-                        }
-
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Nombre *</label>
-                                <input type="text" name="Nombre" value="@Model.DatosPersonales.Nombre" class="form-control" required maxlength="100" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Apellido *</label>
-                                <input type="text" name="Apellido" value="@Model.DatosPersonales.Apellido" class="form-control" required maxlength="100" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Teléfono *</label>
-                                <input type="text" name="Telefono" value="@Model.DatosPersonales.Telefono" class="form-control" required maxlength="30" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Correo electrónico *</label>
-                                <input type="email" name="Email" value="@Model.DatosPersonales.Email" class="form-control" required maxlength="254" />
-                            </div>
-                            <div class="col-md-12">
-                                <label class="form-label">Foto de perfil (archivo opcional)</label>
-                                <input type="file" name="fotoArchivo" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-                                <input type="hidden" name="FotoPerfil" value="@Model.DatosPersonales.FotoPerfil" />
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-end mt-3">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-check-circle me-1"></i>Actualizar Mis Datos
-                            </button>
-                        </div>
-                    </form>
-                </div>
+    <div class="pel-card pel-profile-head">
+        <div class="pel-avatar" id="previewFotoMiPerfil">
+            @if (!string.IsNullOrWhiteSpace(Model.DatosPersonales.FotoPerfil))
+            {
+                <img src="@Model.DatosPersonales.FotoPerfil" alt="Mi foto de perfil" />
+            }
+            else
+            {
+                @ObtenerIniciales(Model.DatosPersonales.Nombre, Model.DatosPersonales.Apellido)
+            }
+        </div>
+        <div>
+            <h2 class="pel-profile-name">@Model.DatosPersonales.Nombre @Model.DatosPersonales.Apellido</h2>
+            <p class="pel-profile-meta">Peluquero #@Model.IdPeluquero · DNI @(Model.Dni ?? "-")</p>
+            <div class="d-flex gap-2 flex-wrap">
+                <span class="pel-badge @(esActivo ? "pel-badge-success" : "pel-badge-muted")">
+                    <span class="pel-dot"></span>Cuenta @Model.Estado
+                </span>
+                <span class="pel-badge pel-badge-info">
+                    <span class="pel-dot"></span>@Model.Servicios.Count servicio(s) habilitado(s)
+                </span>
             </div>
         </div>
+    </div>
+
+    <div class="pel-grid2 mb-3">
+        @* Edición controlada exclusivamente de datos personales permitidos *@
+        <section class="pel-card">
+            <div class="pel-card-header">
+                <h3 class="pel-card-title"><i class="bi bi-pencil me-2 text-primary"></i>Mis datos personales (Editables)</h3>
+            </div>
+            <div class="pel-card-body">
+                <form asp-action="EditarMiPerfil" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="alert alert-danger"></div>
+                    }
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Nombre *</label>
+                            <input type="text" name="Nombre" value="@Model.DatosPersonales.Nombre" class="form-control" required maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Apellido *</label>
+                            <input type="text" name="Apellido" value="@Model.DatosPersonales.Apellido" class="form-control" required maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Teléfono *</label>
+                            <input type="text" name="Telefono" value="@Model.DatosPersonales.Telefono" class="form-control" required maxlength="30" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Correo electrónico *</label>
+                            <input type="email" name="Email" value="@Model.DatosPersonales.Email" class="form-control" required maxlength="254" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Fotografía de perfil (opcional)</label>
+                            <input type="file" name="fotoArchivo" class="form-control" accept=".jpg,.jpeg,.png,.webp" data-preview-target="#previewFotoMiPerfil" />
+                            <input type="hidden" name="FotoPerfil" value="@Model.DatosPersonales.FotoPerfil" />
+                            <div class="form-text">Si no seleccionás una nueva imagen, se conservará tu foto actual.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end mt-3">
+                        <button type="submit" class="pel-btn pel-btn-primary">
+                            <i class="bi bi-check-circle"></i> Guardar mis datos
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
 
         @* Información laboral en solo consulta *@
-        <div class="col-md-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-light fw-bold">
-                    <i class="bi bi-briefcase me-2"></i>Información Laboral (Solo Lectura)
+        <section class="pel-card">
+            <div class="pel-card-header">
+                <h3 class="pel-card-title"><i class="bi bi-briefcase me-2 text-primary"></i>Información laboral · Solo lectura</h3>
+            </div>
+            <div class="pel-card-body">
+                <div class="pel-kv"><label>DNI</label><strong>@(Model.Dni ?? "-")</strong></div>
+                <div class="pel-kv"><label>Fecha contratación</label><strong>@(Model.FechaContratacion?.ToString("dd/MM/yyyy") ?? "-")</strong></div>
+                <div class="pel-kv"><label>Comisión</label><strong>@Model.Comision.ToString("N2")%</strong></div>
+                <div class="pel-kv"><label>Descripción</label><strong>@(string.IsNullOrWhiteSpace(Model.Descripcion) ? "-" : Model.Descripcion)</strong></div>
+
+                <div class="mt-3">
+                    <p class="small fw-bold text-muted mb-2">Servicios que realizo (@Model.Servicios.Count)</p>
+                    @if (Model.Servicios.Any())
+                    {
+                        foreach (var srv in Model.Servicios)
+                        {
+                            <span class="pel-pill">
+                                <i class="bi bi-scissors text-primary"></i>
+                                <span>@srv.Nombre · @srv.Duracion min ($@srv.Precio.ToString("N2"))</span>
+                            </span>
+                        }
+                    }
+                    else
+                    {
+                        <p class="pel-caption mb-0">Aún no tenés servicios habilitados.</p>
+                    }
                 </div>
-                <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-5">DNI</dt>
-                        <dd class="col-sm-7">@(Model.Dni ?? "-")</dd>
 
-                        <dt class="col-sm-5">Fecha contratación</dt>
-                        <dd class="col-sm-7">@(Model.FechaContratacion?.ToString("dd/MM/yyyy") ?? "-")</dd>
-
-                        <dt class="col-sm-5">Comisión</dt>
-                        <dd class="col-sm-7">@Model.Comision.ToString("N2")%</dd>
-
-                        <dt class="col-sm-5">Especialidad</dt>
-                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Especialidad) ? "-" : Model.Especialidad)</dd>
-
-                        <dt class="col-sm-5">Descripción</dt>
-                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.Descripcion) ? "-" : Model.Descripcion)</dd>
-                    </dl>
-                    <hr />
-                    <small class="text-muted">
-                        Los datos laborales, servicios habilitados y agendas son administrados por la administración del salón.
-                    </small>
+                <div class="pel-notice mt-3 mb-0">
+                    Los datos laborales, comisiones, servicios habilitados y agendas son administrados por la administración del salón.
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 
-    @* Servicios habilitados (solo lectura) *@
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-light fw-bold">
-            <i class="bi bi-scissors me-2"></i>Servicios que Realizo (@Model.Servicios.Count)
+    @* Agendas, horarios semanales y excepciones (solo lectura) *@
+    <section class="pel-card mb-3">
+        <div class="pel-card-header">
+            <h3 class="pel-card-title"><i class="bi bi-calendar-week me-2 text-primary"></i>Mis agendas registradas (@Model.Agendas.Count) · Solo lectura</h3>
         </div>
-        <div class="card-body p-0">
-            @if (Model.Servicios.Any())
-            {
-                <table class="table table-striped align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Servicio</th>
-                            <th>Duración</th>
-                            <th>Precio</th>
-                            <th>Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var srv in Model.Servicios)
-                        {
-                            <tr>
-                                <td class="fw-semibold">@srv.Nombre</td>
-                                <td>@srv.Duracion min</td>
-                                <td>$@srv.Precio.ToString("N2")</td>
-                                <td><span class="badge @(srv.Estado == EstadosRegistro.Activo ? "bg-success" : "bg-secondary")">@srv.Estado</span></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            }
-            else
-            {
-                <div class="p-3 text-muted small">Aún no tienes servicios asociados.</div>
-            }
-        </div>
-    </div>
-
-    @* Agenda semanal y excepciones (solo lectura) *@
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-light fw-bold">
-            <i class="bi bi-calendar-week me-2"></i>Mi Agenda Semanal y Excepciones
-        </div>
-        <div class="card-body">
+        <div class="pel-card-body">
             @if (Model.Agendas.Any())
             {
-                foreach (var ag in Model.Agendas)
-                {
-                    <div class="border rounded p-3 mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <strong>Agenda #@ag.IdAgenda (@ag.FechaDesde.ToString("dd/MM/yyyy") - @(ag.FechaHasta?.ToString("dd/MM/yyyy") ?? "Abierta"))</strong>
+                <div class="pel-agenda-list">
+                    @foreach (var ag in Model.Agendas)
+                    {
+                        <div class="pel-card pel-agenda-card">
                             <div>
-                                <span class="badge @(ag.Estado == EstadosRegistro.Activo ? "bg-success" : "bg-secondary")">@ag.Estado</span>
-                                @if (ag.EstaVigenteHoy)
-                                {
-                                    <span class="badge bg-primary ms-1">Vigente</span>
-                                }
+                                <h4 class="pel-agenda-title">Agenda #@ag.IdAgenda</h4>
+                                <p class="pel-agenda-date">@ag.FechaDesde.ToString("dd/MM/yyyy") — @(ag.FechaHasta?.ToString("dd/MM/yyyy") ?? "Sin fecha final")</p>
+                            </div>
+                            <div class="pel-agenda-info">
+                                <span class="pel-badge @ClaseSituacion(ag.SituacionTemporal)">
+                                    <span class="pel-dot"></span>@ag.SituacionTemporal
+                                </span>
+                                <span class="pel-caption">@ag.HorariosSemanales.Count franja(s) · @ag.Excepciones.Count excepción(es)</span>
+                            </div>
+                            <div class="pel-agenda-actions">
+                                <button type="button" class="pel-btn pel-btn-sm"
+                                        data-bs-toggle="modal" data-bs-target="#modalVerAgenda"
+                                        data-agenda-id="@ag.IdAgenda">
+                                    <i class="bi bi-eye"></i> Ver Agenda
+                                </button>
                             </div>
                         </div>
-
-                        @if (ag.HorariosSemanales.Any())
-                        {
-                            <table class="table table-sm table-bordered mb-2">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Día</th>
-                                        <th>Tipo</th>
-                                        <th>Horario</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var h in ag.HorariosSemanales)
-                                    {
-                                        <tr>
-                                            <td>@h.DiaNombre</td>
-                                            <td>@h.TipoTurno</td>
-                                            <td>@h.HoraInicio.ToString("HH:mm") - @h.HoraFin.ToString("HH:mm")</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        }
-
-                        @if (ag.Excepciones.Any())
-                        {
-                            <div class="small fw-semibold text-muted mt-2">Excepciones horarias:</div>
-                            <ul class="small mb-0">
-                                @foreach (var ex in ag.Excepciones)
-                                {
-                                    <li>@ex.FechaDesdeLocal.ToString("dd/MM/yyyy HH:mm") — @ex.FechaHastaLocal.ToString("dd/MM/yyyy HH:mm"): <strong>@ex.Motivo</strong></li>
-                                }
-                            </ul>
-                        }
-                    </div>
-                }
+                    }
+                </div>
             }
             else
             {
-                <p class="text-muted small mb-0">No registras agendas configuradas actualmente.</p>
+                <p class="pel-caption mb-0">No registrás agendas configuradas actualmente.</p>
             }
+        </div>
+    </section>
+
+    @if (agendaSeleccionada != null)
+    {
+        <section class="pel-card">
+            <div class="pel-card-header">
+                <h3 class="pel-card-title"><i class="bi bi-clock me-2 text-primary"></i>Horarios semanales y excepciones</h3>
+                <div class="pel-inline-select">
+                    <label for="pel-agenda-picker-miperfil">Agenda consultada</label>
+                    <select id="pel-agenda-picker-miperfil" class="form-select form-select-sm" data-pel-agenda-picker="true">
+                        @foreach (var ag in Model.Agendas)
+                        {
+                            <option value="@ag.IdAgenda" selected="@(ag.IdAgenda == agendaSeleccionadaId)">
+                                Agenda #@ag.IdAgenda · @ag.SituacionTemporal (@ag.FechaDesde.ToString("dd/MM/yyyy") — @(ag.FechaHasta?.ToString("dd/MM/yyyy") ?? "Sin fin"))
+                            </option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="pel-card-body">
+                <div id="pel-horarios-agenda-meta" class="d-flex align-items-center gap-2 flex-wrap mb-3">
+                    <span class="pel-badge @ClaseSituacion(agendaSeleccionada.SituacionTemporal)">
+                        <span class="pel-dot"></span>@agendaSeleccionada.SituacionTemporal
+                    </span>
+                    <span class="pel-caption">
+                        Estado almacenado: <strong>@agendaSeleccionada.Estado</strong> · Vigencia: @agendaSeleccionada.FechaDesde.ToString("dd/MM/yyyy") — @(agendaSeleccionada.FechaHasta?.ToString("dd/MM/yyyy") ?? "Sin fecha final")
+                    </span>
+                </div>
+
+                <div class="pel-daycards mb-4" id="pel-horarios-daycards">
+                    @foreach (var dia in DiasSemanaIso.Todos)
+                    {
+                        var bloquesDia = agendaSeleccionada.HorariosSemanales.Where(h => h.DiaSemana == dia).ToList();
+                        <div class="pel-day @(bloquesDia.Any() ? "" : "pel-none")">
+                            <h4>@DiasSemanaIso.Nombre(dia)</h4>
+                            @if (bloquesDia.Any())
+                            {
+                                foreach (var h in bloquesDia)
+                                {
+                                    <div class="pel-time-slot">
+                                        @h.HoraInicio.ToString("HH:mm") – @h.HoraFin.ToString("HH:mm")
+                                        <small>@h.TipoTurno</small>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="pel-day-empty">No laborable</span>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <h4 class="pel-card-title mb-2" id="pel-excepciones-card-title">
+                    Excepciones · Agenda #@agendaSeleccionada.IdAgenda (@agendaSeleccionada.FechaDesde.ToString("dd/MM/yyyy") — @(agendaSeleccionada.FechaHasta?.ToString("dd/MM/yyyy") ?? "Sin fecha final"))
+                </h4>
+                <div id="pel-excepciones-listado" data-readonly="true" data-peluquero-id="@Model.IdPeluquero">
+                    @if (agendaSeleccionada.Excepciones.Any())
+                    {
+                        foreach (var ex in agendaSeleccionada.Excepciones)
+                        {
+                            <div class="pel-exception-row">
+                                <div>
+                                    <strong>@ex.Motivo</strong>
+                                    <p><i class="bi bi-clock me-1"></i>@ex.FechaDesdeLocal.ToString("dd/MM/yyyy HH:mm") — @ex.FechaHastaLocal.ToString("dd/MM/yyyy HH:mm")</p>
+                                </div>
+                                <span class="pel-badge pel-badge-warning"><span class="pel-dot"></span>Bloqueo</span>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="pel-empty">No hay excepciones registradas para esta agenda.</div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+</div>
+
+<script type="application/json" id="pel-agendas-data">@Html.Raw(JsonSerializer.Serialize(agendasPayload, jsonOptions))</script>
+
+@* MODAL: Ver Agenda (Solo Lectura) *@
+<div class="modal fade" id="modalVerAgenda" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="ver-agenda-titulo">Agenda</h5>
+                    <small class="text-muted" id="ver-agenda-subtitulo"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center flex-wrap gap-2 mb-3" id="ver-agenda-badges"></div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Vigencia desde</small>
+                            <strong id="ver-agenda-desde"></strong>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Vigencia hasta</small>
+                            <strong id="ver-agenda-hasta"></strong>
+                        </div>
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-2">Horarios semanales recurrentes</h6>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Día</th>
+                                <th>Tipo de turno</th>
+                                <th>Horario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ver-agenda-horarios-body"></tbody>
+                    </table>
+                </div>
+                <h6 class="fw-bold mb-2">Excepciones horarias (<span id="ver-agenda-excepciones-count">0</span>)</h6>
+                <div id="ver-agenda-excepciones-body"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="pel-btn" data-bs-dismiss="modal">Cerrar</button>
+            </div>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/peluqueros.js" asp-append-version="true"></script>
+}

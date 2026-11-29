@@ -183,8 +183,7 @@ namespace HairApp.Tests
             var pel = new Peluquero
             {
                 IdUsuario = u.Id,
-                Comision = 30m,
-                Especialidad = "Color"
+                Comision = 30m
             };
             ctx.Peluqueros.Add(pel);
             await ctx.SaveChangesAsync();

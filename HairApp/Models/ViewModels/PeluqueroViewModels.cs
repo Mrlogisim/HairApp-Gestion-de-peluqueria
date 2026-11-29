@@ -29,7 +29,6 @@ namespace HairApp.Models.ViewModels
         public string? Telefono { get; set; }
         public string? Email { get; set; }
         public string? FotoPerfil { get; set; }
-        public string? Especialidad { get; set; }
         public decimal Comision { get; set; }
         public DateOnly? FechaContratacion { get; set; }
         public string Estado { get; set; } = EstadosRegistro.Activo;
@@ -37,6 +36,8 @@ namespace HairApp.Models.ViewModels
         public List<string> NombresServicios { get; set; } = new();
         public bool TieneAgendaVigente { get; set; }
         public int CantidadAgendasActivas { get; set; }
+        public int CantidadAgendasTotal { get; set; }
+        public string SituacionAgendaResumen { get; set; } = "Sin agenda";
     }
 
     public class PeluqueroListadoVm
@@ -79,6 +80,8 @@ namespace HairApp.Models.ViewModels
         public DateOnly? FechaHasta { get; set; }
         public string Estado { get; set; } = EstadosRegistro.Activo;
         public bool EstaVigenteHoy { get; set; }
+        public string SituacionTemporal { get; set; } = SituacionTemporalAgenda.Vigente;
+        public bool EsAgendaSinFechaFin => FechaHasta == null;
         public List<HorarioSemanalItemVm> HorariosSemanales { get; set; } = new();
         public List<ExcepcionHorarioItemVm> Excepciones { get; set; } = new();
     }
@@ -97,7 +100,6 @@ namespace HairApp.Models.ViewModels
         public DateOnly? FechaContratacion { get; set; }
         public string? Descripcion { get; set; }
         public decimal Comision { get; set; }
-        public string? Especialidad { get; set; }
         public bool TieneAgendaVigente { get; set; }
         public int CantidadTurnosFuturosActivos { get; set; }
         public List<PeluqueroServicioResumenVm> Servicios { get; set; } = new();
@@ -179,15 +181,13 @@ namespace HairApp.Models.ViewModels
         [Range(typeof(decimal), "0", "100", ErrorMessage = "La comisión debe estar entre 0 y 100%.")]
         public decimal Comision { get; set; }
 
-        [StringLength(100, ErrorMessage = "La especialidad no puede superar los 100 caracteres.")]
-        public string? Especialidad { get; set; }
-
         public List<int> ServiciosIds { get; set; } = new();
 
         // Agenda laboral obligatoria en el alta (UC-28)
         [Required(ErrorMessage = "La fecha de inicio de la agenda es obligatoria.")]
         public DateOnly AgendaFechaDesde { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
+        [Required(ErrorMessage = "La fecha de finalización de la agenda es obligatoria.")]
         public DateOnly? AgendaFechaHasta { get; set; }
 
         [StringLength(30)]
@@ -234,9 +234,6 @@ namespace HairApp.Models.ViewModels
         [Range(typeof(decimal), "0", "100", ErrorMessage = "La comisión debe estar entre 0 y 100%.")]
         public decimal Comision { get; set; }
 
-        [StringLength(100, ErrorMessage = "La especialidad no puede superar los 100 caracteres.")]
-        public string? Especialidad { get; set; }
-
         public List<int> ServiciosIds { get; set; } = new();
     }
 
@@ -281,7 +278,6 @@ namespace HairApp.Models.ViewModels
         public DateOnly? FechaContratacion { get; set; }
         public string? Descripcion { get; set; }
         public decimal Comision { get; set; }
-        public string? Especialidad { get; set; }
         public PeluqueroPerfilEditarDto DatosPersonales { get; set; } = new();
         public List<PeluqueroServicioResumenVm> Servicios { get; set; } = new();
         public List<AgendaPeluqueroResumenVm> Agendas { get; set; } = new();
@@ -295,6 +291,7 @@ namespace HairApp.Models.ViewModels
         [Required(ErrorMessage = "La fecha de inicio de vigencia es obligatoria.")]
         public DateOnly FechaDesde { get; set; } = DateOnly.FromDateTime(DateTime.Today);
 
+        [Required(ErrorMessage = "La fecha de finalización de la agenda es obligatoria.")]
         public DateOnly? FechaHasta { get; set; }
 
         [Required]
@@ -311,6 +308,34 @@ namespace HairApp.Models.ViewModels
 
         [Range(1, int.MaxValue, ErrorMessage = "Identificador de peluquero inválido.")]
         public int IdPeluquero { get; set; }
+
+        [Required(ErrorMessage = "La fecha de inicio de vigencia es obligatoria.")]
+        public DateOnly FechaDesde { get; set; }
+
+        public DateOnly? FechaHasta { get; set; }
+
+        [Required]
+        [StringLength(30)]
+        public string Estado { get; set; } = EstadosRegistro.Activo;
+
+        public List<HorarioSemanalInputDto> Horarios { get; set; } = new();
+    }
+
+    public class AgendaFormularioVm
+    {
+        public bool EsEdicion { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Identificador de peluquero inválido.")]
+        public int IdPeluquero { get; set; }
+
+        public string NombrePeluquero { get; set; } = string.Empty;
+        public string EstadoCuentaPeluquero { get; set; } = EstadosRegistro.Activo;
+
+        public int IdAgenda { get; set; }
+        public string? SituacionTemporalActual { get; set; }
+        public bool EsAgendaLegacySinFechaHasta { get; set; }
+        public int CantidadExcepcionesExistentes { get; set; }
+        public int CantidadTurnosFuturosActivos { get; set; }
 
         [Required(ErrorMessage = "La fecha de inicio de vigencia es obligatoria.")]
         public DateOnly FechaDesde { get; set; }
@@ -368,7 +393,6 @@ namespace HairApp.Models.ViewModels
         public int IdPeluquero { get; set; }
         public int IdUsuario { get; set; }
         public string NombreCompleto { get; set; } = string.Empty;
-        public string? Especialidad { get; set; }
         public string? FotoPerfil { get; set; }
         public bool TieneAgendaVigente { get; set; }
     }
@@ -376,7 +400,11 @@ namespace HairApp.Models.ViewModels
     public class ResultadoDisponibilidadAgendaVm
     {
         public bool EstaDisponible { get; set; }
+        public bool DisponibleLaboralmente { get; set; }
+        public bool TieneConflictoTurno { get; set; }
         public int? IdAgendaAplicable { get; set; }
+        public TimeOnly? HoraInicioEvaluada { get; set; }
+        public TimeOnly? HoraFinEvaluada { get; set; }
         public string? MotivoNoDisponible { get; set; }
     }
 }
