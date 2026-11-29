@@ -12,6 +12,52 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+    <style>
+        .pel-page {
+            --pel-ink: #111827;
+            --pel-muted: #334155;
+            --pel-line: #cbd5e1;
+            --pel-accent: #0b5ed7;
+            --pel-accent-hover: #084298;
+            --pel-accent-soft: #dbeafe;
+            --pel-shadow: 0 4px 14px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .pel-page .text-muted, .pel-page .pel-caption, .pel-page .pel-subtitle, .pel-page .pel-stat small, .pel-page .pel-crumb { color: #334155 !important; }
+        .pel-page .pel-crumb a { color: #0b5ed7; font-weight: 600; }
+        .pel-page .pel-crumb span { color: #0f172a; font-weight: 700; }
+        .pel-page .pel-title { color: #0b5ed7; }
+        .pel-page .pel-card { border-color: #cbd5e1; box-shadow: var(--pel-shadow); }
+        .pel-page .pel-stat { border-top: 3px solid #0b5ed7; }
+        .pel-page .pel-stat-activos { border-top-color: #157347; }
+        .pel-page .pel-stat-inactivos { border-top-color: #495057; }
+        .pel-page .form-label { color: #1e293b !important; }
+        .pel-page .form-control, .pel-page .form-select { border-color: #94a3b8; color: #111827; }
+        .pel-page .form-control:focus, .pel-page .form-select:focus { border-color: #0b5ed7; box-shadow: 0 0 0 0.2rem rgba(11, 94, 215, 0.2); }
+        .pel-page .pel-table thead th { background: #cfe2ff; color: #052c65; border-bottom: 2px solid #9ec5fe; font-size: 0.78rem; }
+        .pel-page .pel-table tbody td { border-bottom-color: #d8e1eb; color: #111827; }
+        .pel-page .pel-table tbody tr:hover td { background: #f1f6ff; }
+        .pel-page .pel-index-avatar { background: #dbeafe; color: #084298; border-color: #93c5fd; }
+        .pel-page .pel-btn { border-color: #94a3b8; color: #1e293b; background: #ffffff; }
+        .pel-page .pel-btn:hover { background: #e7f1ff; border-color: #0b5ed7; color: #084298; }
+        .pel-page .pel-btn-primary { background: #0b5ed7; border-color: #0a58ca; color: #ffffff; }
+        .pel-page .pel-btn-primary:hover { background: #084298; border-color: #073984; color: #ffffff; }
+        .pel-page .pel-btn-ghost-danger { color: #b02a37; border-color: #dc3545; background: #ffffff; }
+        .pel-page .pel-btn-ghost-danger:hover:not(:disabled) { background: #c82333; border-color: #b02a37; color: #ffffff; }
+        .pel-page .pel-badge { border: 1px solid transparent; }
+        .pel-page .pel-badge-success { background: #d1fae5; color: #065f46; border-color: #10b981; }
+        .pel-page .pel-badge-info { background: #dbeafe; color: #084298; border-color: #60a5fa; }
+        .pel-page .pel-badge-finalizada { background: #fef3c7; color: #78350f; border-color: #f59e0b; }
+        .pel-page .pel-badge-activo { background: #157347; color: #ffffff; border-color: #146c43; }
+        .pel-page .pel-badge-inactivo { background: #495057; color: #ffffff; border-color: #343a40; }
+        .pel-page .pel-badge-muted { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
+        .pel-page .pel-badge-danger { background: #fee2e2; color: #991b1b; border-color: #f87171; }
+        .pel-modal-header-danger { background: #c82333; color: #ffffff; }
+        .pel-modal-btn { display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 9px; padding: 0.5rem 0.95rem; font-size: 0.85rem; font-weight: 600; border: 1px solid #94a3b8; background: #ffffff; color: #1e293b; }
+        .pel-modal-btn:hover { background: #f1f5f9; color: #111827; }
+        .pel-modal-btn-danger { background: #c82333; border-color: #b02a37; color: #ffffff; }
+        .pel-modal-btn-danger:hover { background: #a71d2a; color: #ffffff; }
+        .pel-modal-danger-note { background: #fff1f2; border: 1px solid #f1aeb5; border-left: 4px solid #dc3545; color: #58151c; padding: 0.85rem 1rem; border-radius: 9px; font-size: 0.84rem; }
+    </style>
 }
 
 @functions {
@@ -27,8 +73,8 @@
     {
         SituacionTemporalAgenda.Vigente => "pel-badge-success",
         SituacionTemporalAgenda.Programada => "pel-badge-info",
-        SituacionTemporalAgenda.Finalizada => "pel-badge-muted",
-        SituacionTemporalAgenda.Inactiva => "pel-badge-muted",
+        SituacionTemporalAgenda.Finalizada => "pel-badge-finalizada",
+        SituacionTemporalAgenda.Inactiva => "pel-badge-inactivo",
         _ => "pel-badge-danger"
     };
 }
@@ -53,7 +99,7 @@
 
     <div class="pel-pagehead">
         <div>
-            <h1 class="pel-title">Peluqueros</h1>
+            <h1 class="pel-title"><i class="bi bi-person-badge me-2"></i>Peluqueros</h1>
             <p class="pel-subtitle">Administrá profesionales del salón, sus servicios habilitados y su disponibilidad laboral.</p>
         </div>
         <div class="pel-btn-row">
@@ -68,13 +114,13 @@
             <small>Profesionales registrados</small>
             <strong>@(Model.TotalActivos + Model.TotalInactivos)</strong>
         </div>
-        <div class="pel-card pel-stat">
+        <div class="pel-card pel-stat pel-stat-activos">
             <small>Cuentas activas</small>
             <strong class="text-success">@Model.TotalActivos</strong>
         </div>
-        <div class="pel-card pel-stat">
+        <div class="pel-card pel-stat pel-stat-inactivos">
             <small>Cuentas inactivas</small>
-            <strong class="text-secondary">@Model.TotalInactivos</strong>
+            <strong style="color:#495057;">@Model.TotalInactivos</strong>
         </div>
     </div>
 
@@ -196,7 +242,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <span class="pel-badge @(esActivo ? "pel-badge-success" : "pel-badge-muted")">
+                                    <span class="pel-badge @(esActivo ? "pel-badge-activo" : "pel-badge-inactivo")">
                                         <span class="pel-dot"></span>@item.Estado
                                     </span>
                                 </td>
@@ -306,22 +352,22 @@
             <form asp-action="DarDeBaja" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="baja-id" name="id" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-danger">
                     <h5 class="modal-title fw-bold">
-                        <i class="bi bi-person-slash me-2 text-danger"></i>Confirmar baja lógica
+                        <i class="bi bi-person-slash me-2"></i>Confirmar baja lógica
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p>¿Está seguro de que desea dar de baja al peluquero <strong id="baja-nombre"></strong>?</p>
-                    <div class="pel-danger-note">
+                    <p class="text-dark">¿Está seguro de que desea dar de baja al peluquero <strong id="baja-nombre"></strong>?</p>
+                    <div class="pel-modal-danger-note">
                         El usuario pasará a estado <strong>Inactivo</strong> y no podrá iniciar sesión ni recibir nuevos turnos.
                         Su historial, agendas y registros asociados se conservarán intactos.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-danger">
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-danger">
                         <i class="bi bi-check-lg"></i> Confirmar baja
                     </button>
                 </div>

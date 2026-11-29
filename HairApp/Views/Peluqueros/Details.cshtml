@@ -45,6 +45,81 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+    <style>
+        .pel-page {
+            --pel-ink: #111827;
+            --pel-muted: #334155;
+            --pel-line: #cbd5e1;
+            --pel-accent: #0b5ed7;
+            --pel-accent-hover: #084298;
+            --pel-accent-soft: #dbeafe;
+            --pel-shadow: 0 4px 14px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .pel-page .text-muted, .pel-page .pel-caption, .pel-page .pel-subtitle, .pel-page .pel-profile-meta,
+        .pel-page .pel-stat small, .pel-page .pel-kv label, .pel-page .pel-agenda-date, .pel-page .pel-exception-row p,
+        .pel-page .pel-section-head p, .pel-page .pel-inline-select label { color: #334155 !important; }
+        .pel-page .pel-crumb { color: #334155; }
+        .pel-page .pel-crumb a { color: #0b5ed7; font-weight: 600; }
+        .pel-page .pel-crumb span { color: #0f172a; font-weight: 700; }
+        .pel-page .pel-title { color: #0b5ed7; }
+        .pel-page .pel-card { border-color: #cbd5e1; box-shadow: var(--pel-shadow); }
+        .pel-page .pel-card-header { background: #e7f1ff; border-bottom-color: #b6d4fe; }
+        .pel-page .pel-card-title { color: #082f68; }
+        .pel-page .pel-stat { border-top: 3px solid #0b5ed7; }
+        .pel-page .pel-avatar { background: linear-gradient(140deg, #cfe2ff, #e2e8f0); color: #084298; border-color: #93c5fd; }
+        .pel-page .pel-kv, .pel-page .pel-exception-row { border-bottom-color: #d8e1eb; }
+        .pel-page .pel-kv strong, .pel-page .pel-exception-row strong, .pel-page .pel-agenda-title { color: #111827; }
+        .pel-page .pel-pill { background: #eff6ff; border-color: #93c5fd; color: #0f2952; font-weight: 600; }
+        .pel-page .pel-tabs { border-bottom: 2px solid #cbd5e1; background: #f1f5f9; border-radius: 10px 10px 0 0; padding: 0.25rem 0.75rem 0; }
+        .pel-page .pel-tab { color: #334155; padding: 0.75rem 0.9rem; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; }
+        .pel-page .pel-tab:hover { color: #084298; background: #e7f1ff; }
+        .pel-page .pel-tab.active { color: #0b5ed7; background: #ffffff; border-bottom-color: #0d6efd; }
+        .pel-page .pel-day { border-color: #cbd5e1; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+        .pel-page .pel-day h4 { color: #082f68; border-bottom: 1px solid #dbeafe; padding-bottom: 0.4rem; }
+        .pel-page .pel-day.pel-none { background: #f1f5f9; border-style: dashed; border-color: #94a3b8; }
+        .pel-page .pel-day-empty { color: #475569; font-weight: 600; }
+        .pel-page .pel-time-slot { background: #dbeafe; color: #084298; border-color: #93c5fd; border-left: 3px solid #0d6efd; }
+        .pel-page .pel-notice { background: #edf4ff; border-color: #9ec5fe; border-left: 4px solid #0d6efd; color: #1e3a5f; }
+        .pel-page .pel-empty { color: #334155; }
+        .pel-page .form-select, .pel-page .form-control { border-color: #94a3b8; color: #111827; }
+        .pel-page .pel-btn { border-color: #94a3b8; color: #1e293b; background: #ffffff; }
+        .pel-page .pel-btn:hover { background: #e7f1ff; border-color: #0b5ed7; color: #084298; }
+        .pel-page .pel-btn-primary { background: #0b5ed7; border-color: #0a58ca; color: #ffffff; }
+        .pel-page .pel-btn-primary:hover { background: #084298; border-color: #073984; color: #ffffff; }
+        .pel-page .pel-btn-ghost-danger { color: #b02a37; border-color: #dc3545; background: #ffffff; }
+        .pel-page .pel-btn-ghost-danger:hover:not(:disabled) { background: #c82333; border-color: #b02a37; color: #ffffff; }
+        .pel-page .pel-badge { border: 1px solid transparent; }
+        .pel-page .pel-badge-success { background: #d1fae5; color: #065f46; border-color: #10b981; }
+        .pel-page .pel-badge-info { background: #dbeafe; color: #084298; border-color: #60a5fa; }
+        .pel-page .pel-badge-warning { background: #ffedd5; color: #7c2d12; border-color: #fb923c; }
+        .pel-page .pel-badge-finalizada { background: #fef3c7; color: #78350f; border-color: #f59e0b; }
+        .pel-page .pel-badge-activo { background: #157347; color: #ffffff; border-color: #146c43; }
+        .pel-page .pel-badge-inactivo { background: #495057; color: #ffffff; border-color: #343a40; }
+        .pel-page .pel-badge-muted { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
+        .pel-page .pel-badge-danger { background: #fee2e2; color: #991b1b; border-color: #f87171; }
+        .pel-modal-header-primary { background: #0b5ed7; color: #ffffff; }
+        .pel-modal-header-danger { background: #c82333; color: #ffffff; }
+        .pel-modal-header-primary small, .pel-modal-header-danger small { color: rgba(255, 255, 255, 0.92) !important; }
+        .pel-modal-content .table thead th { background: #cfe2ff; color: #052c65; border-bottom: 2px solid #9ec5fe; }
+        .pel-modal-content .pel-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.62rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; border: 1px solid transparent; }
+        .pel-modal-content .pel-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .pel-modal-content .pel-badge-success { background: #d1fae5; color: #065f46; border-color: #10b981; }
+        .pel-modal-content .pel-badge-info { background: #dbeafe; color: #084298; border-color: #60a5fa; }
+        .pel-modal-content .pel-badge-warning { background: #ffedd5; color: #7c2d12; border-color: #fb923c; }
+        .pel-modal-content .pel-badge-muted { background: #e2e8f0; color: #1e293b; border-color: #94a3b8; }
+        .pel-modal-content .pel-caption { font-size: 0.8rem; color: #334155; }
+        .pel-modal-content .pel-exception-row { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid #d8e1eb; }
+        .pel-modal-content .pel-exception-row:last-child { border-bottom: 0; }
+        .pel-modal-content .pel-exception-row p { margin: 0.2rem 0 0; font-size: 0.8rem; color: #334155; }
+        .pel-modal-btn { display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 9px; padding: 0.5rem 0.95rem; font-size: 0.85rem; font-weight: 600; border: 1px solid #94a3b8; background: #ffffff; color: #1e293b; text-decoration: none; }
+        .pel-modal-btn:hover { background: #e7f1ff; border-color: #0b5ed7; color: #084298; }
+        .pel-modal-btn-primary { background: #0b5ed7; border-color: #0a58ca; color: #ffffff; }
+        .pel-modal-btn-primary:hover { background: #084298; color: #ffffff; }
+        .pel-modal-btn-danger { background: #c82333; border-color: #b02a37; color: #ffffff; }
+        .pel-modal-btn-danger:hover { background: #a71d2a; color: #ffffff; }
+        .pel-modal-danger-note { background: #fff1f2; border: 1px solid #f1aeb5; border-left: 4px solid #dc3545; color: #58151c; padding: 0.85rem 1rem; border-radius: 9px; font-size: 0.84rem; }
+        .pel-modal-notice { background: #edf4ff; border: 1px solid #9ec5fe; border-left: 4px solid #0d6efd; color: #1e3a5f; padding: 0.8rem 1rem; border-radius: 9px; font-size: 0.82rem; }
+    </style>
 }
 
 @functions {
@@ -59,7 +134,8 @@
     {
         SituacionTemporalAgenda.Vigente => "pel-badge-success",
         SituacionTemporalAgenda.Programada => "pel-badge-info",
-        SituacionTemporalAgenda.Finalizada => "pel-badge-muted",
+        SituacionTemporalAgenda.Finalizada => "pel-badge-finalizada",
+        SituacionTemporalAgenda.Inactiva => "pel-badge-inactivo",
         _ => "pel-badge-muted"
     };
 }
@@ -112,7 +188,7 @@
                 }
             </p>
             <div class="d-flex gap-2 flex-wrap">
-                <span class="pel-badge @(esActivo ? "pel-badge-success" : "pel-badge-muted")">
+                <span class="pel-badge @(esActivo ? "pel-badge-activo" : "pel-badge-inactivo")">
                     <span class="pel-dot"></span>Cuenta @Model.Estado
                 </span>
                 <span class="pel-badge pel-badge-info">
@@ -296,7 +372,7 @@
                             <span class="pel-badge @ClaseSituacion(ag.SituacionTemporal)">
                                 <span class="pel-dot"></span>@ag.SituacionTemporal
                             </span>
-                            <span class="pel-badge @(agendaInactiva ? "pel-badge-muted" : "pel-badge-info")">
+                            <span class="pel-badge @(agendaInactiva ? "pel-badge-inactivo" : "pel-badge-activo")">
                                 Estado: @ag.Estado
                             </span>
                             <span class="pel-caption">
@@ -524,35 +600,35 @@
 @* MODAL: Ver Agenda *@
 <div class="modal fade" id="modalVerAgenda" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
+        <div class="modal-content pel-modal-content">
+            <div class="modal-header pel-modal-header-primary">
                 <div>
                     <h5 class="modal-title fw-bold mb-0" id="ver-agenda-titulo">Agenda</h5>
-                    <small class="text-muted" id="ver-agenda-subtitulo"></small>
+                    <small id="ver-agenda-subtitulo"></small>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
                 <div class="d-flex align-items-center flex-wrap gap-2 mb-3" id="ver-agenda-badges"></div>
                 <div class="row g-3 mb-3">
                     <div class="col-sm-6">
-                        <div class="p-2 border rounded bg-light">
-                            <small class="text-muted d-block">Vigencia desde</small>
-                            <strong id="ver-agenda-desde"></strong>
+                        <div class="p-2 border rounded bg-light" style="border-color:#cbd5e1 !important;">
+                            <small class="text-secondary d-block fw-semibold">Vigencia desde</small>
+                            <strong class="text-dark" id="ver-agenda-desde"></strong>
                         </div>
                     </div>
                     <div class="col-sm-6">
-                        <div class="p-2 border rounded bg-light">
-                            <small class="text-muted d-block">Vigencia hasta</small>
-                            <strong id="ver-agenda-hasta"></strong>
+                        <div class="p-2 border rounded bg-light" style="border-color:#cbd5e1 !important;">
+                            <small class="text-secondary d-block fw-semibold">Vigencia hasta</small>
+                            <strong class="text-dark" id="ver-agenda-hasta"></strong>
                         </div>
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-2">Horarios semanales recurrentes</h6>
+                <h6 class="fw-bold text-dark mb-2">Horarios semanales recurrentes</h6>
                 <div class="table-responsive mb-3">
                     <table class="table table-sm table-bordered mb-0">
-                        <thead class="table-light">
+                        <thead>
                             <tr>
                                 <th>Día</th>
                                 <th>Tipo de turno</th>
@@ -563,12 +639,12 @@
                     </table>
                 </div>
 
-                <h6 class="fw-bold mb-2">Excepciones horarias (<span id="ver-agenda-excepciones-count">0</span>)</h6>
+                <h6 class="fw-bold text-dark mb-2">Excepciones horarias (<span id="ver-agenda-excepciones-count">0</span>)</h6>
                 <div id="ver-agenda-excepciones-body"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="pel-btn" data-bs-dismiss="modal">Cerrar</button>
-                <a id="ver-agenda-btn-editar" href="#" class="pel-btn pel-btn-primary">
+                <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cerrar</button>
+                <a id="ver-agenda-btn-editar" href="#" class="pel-modal-btn pel-modal-btn-primary">
                     <i class="bi bi-pencil"></i> Editar Agenda
                 </a>
             </div>
@@ -579,31 +655,31 @@
 @* MODAL: Eliminar Agenda (Baja Lógica) *@
 <div class="modal fade" id="modalEliminarAgenda" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content pel-modal-content">
             <form asp-action="EliminarAgenda" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="idPeluquero" value="@Model.IdPeluquero" />
                 <input type="hidden" name="idAgenda" id="del-agenda-id" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-danger">
                     <div>
                         <h5 class="modal-title fw-bold mb-0">¿Desea eliminar esta agenda?</h5>
-                        <small class="text-muted"><span id="del-agenda-subtitulo"></span> · @Model.Nombre @Model.Apellido</small>
+                        <small><span id="del-agenda-subtitulo"></span> · @Model.Nombre @Model.Apellido</small>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-3">
+                    <p class="mb-3 text-dark">
                         Esta acción realizará una <strong>baja lógica</strong> de la agenda correspondiente al período
                         <strong id="del-agenda-periodo"></strong> (<span id="del-agenda-resumen"></span>).
                     </p>
-                    <div class="pel-danger-note">
+                    <div class="pel-modal-danger-note">
                         La agenda pasará a estado <strong>Inactivo</strong> y se conservarán íntegramente sus horarios semanales,
                         excepciones e historial. No se permitirá la baja si existen turnos futuros reservados o confirmados sin cobertura.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-danger">
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-danger">
                         <i class="bi bi-trash"></i> Sí, eliminar agenda
                     </button>
                 </div>
@@ -615,49 +691,49 @@
 @* MODAL: Registrar Excepción *@
 <div class="modal fade" id="modalRegistrarExcepcion" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content pel-modal-content">
             <form asp-action="RegistrarExcepcion" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="IdPeluquero" value="@Model.IdPeluquero" />
                 <input type="hidden" name="IdAgenda" id="reg-exc-agenda" value="@agendaSeleccionadaId" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-primary">
                     <div>
                         <h5 class="modal-title fw-bold mb-0">Registrar excepción horaria</h5>
-                        <small class="text-muted" id="reg-exc-subtitulo"></small>
+                        <small id="reg-exc-subtitulo"></small>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Desde (fecha y hora local) *</label>
+                            <label class="form-label small fw-semibold text-dark">Desde (fecha y hora local) *</label>
                             <input type="datetime-local" id="reg-exc-desde" name="FechaDesde" class="form-control" required />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Hasta (fecha y hora local) *</label>
+                            <label class="form-label small fw-semibold text-dark">Hasta (fecha y hora local) *</label>
                             <input type="datetime-local" id="reg-exc-hasta" name="FechaHasta" class="form-control" required />
                         </div>
                         <div class="col-12">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="reg-exc-dia-completo" />
-                                <label class="form-check-label small" for="reg-exc-dia-completo">
+                                <label class="form-check-label small text-dark" for="reg-exc-dia-completo">
                                     Ajustar a días completos / vacaciones (00:00 de inicio a 00:00 del día posterior)
                                 </label>
                             </div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">Motivo *</label>
+                            <label class="form-label small fw-semibold text-dark">Motivo *</label>
                             <input type="text" id="reg-exc-motivo" name="Motivo" class="form-control" maxlength="150"
                                    placeholder="Ej: Vacaciones, licencia médica, examen..." required />
                         </div>
                     </div>
-                    <div class="pel-notice mt-3">
+                    <div class="pel-modal-notice mt-3">
                         La excepción debe quedar dentro de la vigencia de la agenda y no superponerse con turnos reservados o confirmados ni con otras excepciones.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-primary">Registrar excepción</button>
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-primary">Registrar excepción</button>
                 </div>
             </form>
         </div>
@@ -667,43 +743,43 @@
 @* MODAL: Editar Excepción *@
 <div class="modal fade" id="modalEditarExcepcion" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content pel-modal-content">
             <form asp-action="ModificarExcepcion" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="IdExcepcion" id="edit-exc-id" />
                 <input type="hidden" name="IdPeluquero" id="edit-exc-peluquero" value="@Model.IdPeluquero" />
                 <input type="hidden" name="idAgenda" id="edit-exc-agenda" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-primary">
                     <h5 class="modal-title fw-bold">Modificar excepción horaria</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Desde *</label>
+                            <label class="form-label small fw-semibold text-dark">Desde *</label>
                             <input type="datetime-local" id="edit-exc-desde" name="FechaDesde" class="form-control" required />
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Hasta *</label>
+                            <label class="form-label small fw-semibold text-dark">Hasta *</label>
                             <input type="datetime-local" id="edit-exc-hasta" name="FechaHasta" class="form-control" required />
                         </div>
                         <div class="col-12">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="edit-exc-dia-completo" />
-                                <label class="form-check-label small" for="edit-exc-dia-completo">
+                                <label class="form-check-label small text-dark" for="edit-exc-dia-completo">
                                     Ajustar a días completos / vacaciones (00:00 a 00:00 del día posterior)
                                 </label>
                             </div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">Motivo *</label>
+                            <label class="form-label small fw-semibold text-dark">Motivo *</label>
                             <input type="text" id="edit-exc-motivo" name="Motivo" class="form-control" maxlength="150" required />
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-primary">Guardar cambios</button>
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-primary">Guardar cambios</button>
                 </div>
             </form>
         </div>
@@ -713,25 +789,25 @@
 @* MODAL: Eliminar Excepción *@
 <div class="modal fade" id="modalEliminarExcepcion" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content pel-modal-content">
             <form asp-action="EliminarExcepcion" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="idExcepcion" id="del-exc-id" />
                 <input type="hidden" name="idPeluquero" id="del-exc-peluquero" value="@Model.IdPeluquero" />
                 <input type="hidden" name="idAgenda" id="del-exc-agenda" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-danger">
                     <h5 class="modal-title fw-bold">Eliminar excepción horaria</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p>¿Desea eliminar la excepción <strong id="del-exc-motivo"></strong> (<span id="del-exc-rango"></span>)?</p>
-                    <div class="pel-notice mb-0">
+                    <p class="text-dark">¿Desea eliminar la excepción <strong id="del-exc-motivo"></strong> (<span id="del-exc-rango"></span>)?</p>
+                    <div class="pel-modal-notice mb-0">
                         Al eliminar la excepción, la disponibilidad en esa fecha volverá a regirse por los horarios semanales vigentes de la agenda.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-danger">Eliminar excepción</button>
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-danger">Eliminar excepción</button>
                 </div>
             </form>
         </div>
@@ -741,23 +817,23 @@
 @* MODAL: Baja Lógica de Peluquero *@
 <div class="modal fade" id="modalBaja" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content pel-modal-content">
             <form asp-action="DarDeBaja" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="baja-id" name="id" value="@Model.IdPeluquero" />
-                <div class="modal-header">
+                <div class="modal-header pel-modal-header-danger">
                     <h5 class="modal-title fw-bold">Confirmar baja lógica</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <p>¿Está seguro de que desea dar de baja a <strong id="baja-nombre"></strong>?</p>
-                    <div class="pel-danger-note">
+                    <p class="text-dark">¿Está seguro de que desea dar de baja a <strong id="baja-nombre"></strong>?</p>
+                    <div class="pel-modal-danger-note">
                         La cuenta pasará a estado <strong>Inactivo</strong> preservando sus agendas e historial.
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="pel-btn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="pel-btn pel-btn-danger">Confirmar baja</button>
+                    <button type="button" class="pel-modal-btn" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="pel-modal-btn pel-modal-btn-danger">Confirmar baja</button>
                 </div>
             </form>
         </div>

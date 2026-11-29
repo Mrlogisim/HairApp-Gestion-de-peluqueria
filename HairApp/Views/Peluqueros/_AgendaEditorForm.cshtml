@@ -11,7 +11,55 @@
     var duracionInicial = Model.FechaHasta.HasValue
         ? $"{(Model.FechaHasta.Value.DayNumber - Model.FechaDesde.DayNumber) + 1} día(s)"
         : "Sin fecha final";
+    var claseSituacionActual = Model.SituacionTemporalActual switch
+    {
+        SituacionTemporalAgenda.Vigente => "pel-badge-success",
+        SituacionTemporalAgenda.Programada => "pel-badge-info",
+        SituacionTemporalAgenda.Finalizada => "pel-badge-finalizada",
+        SituacionTemporalAgenda.Inactiva => "pel-badge-inactivo",
+        _ => "pel-badge-info"
+    };
 }
+
+<style>
+    .pel-page {
+        --pel-ink: #111827;
+        --pel-muted: #334155;
+        --pel-line: #cbd5e1;
+        --pel-accent: #0b5ed7;
+        --pel-accent-hover: #084298;
+        --pel-accent-soft: #dbeafe;
+        --pel-shadow: 0 4px 14px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .pel-page .text-muted, .pel-page .pel-caption, .pel-page .pel-subtitle, .pel-page .pel-kv label { color: #334155 !important; }
+    .pel-page .pel-crumb { color: #334155; }
+    .pel-page .pel-crumb a { color: #0b5ed7; font-weight: 600; }
+    .pel-page .pel-crumb span { color: #0f172a; font-weight: 700; }
+    .pel-page .pel-title { color: #0b5ed7; }
+    .pel-page .pel-card { border-color: #cbd5e1; box-shadow: var(--pel-shadow); }
+    .pel-page .pel-card-header { background: #e7f1ff; border-bottom-color: #b6d4fe; }
+    .pel-page .pel-card-title { color: #082f68; }
+    .pel-page .pel-card-title i { color: #0b5ed7 !important; }
+    .pel-page .pel-kv { border-bottom-color: #d8e1eb; }
+    .pel-page .pel-kv strong { color: #111827; }
+    .pel-page .form-label { color: #1e293b !important; }
+    .pel-page .form-control, .pel-page .form-select { border-color: #94a3b8; color: #111827; }
+    .pel-page .form-control:focus, .pel-page .form-select:focus { border-color: #0b5ed7; box-shadow: 0 0 0 0.2rem rgba(11, 94, 215, 0.2); }
+    .pel-page .pel-table thead th { background: #cfe2ff; color: #052c65; border-bottom: 2px solid #9ec5fe; }
+    .pel-page .pel-table tbody td { border-color: #cbd5e1; color: #111827; }
+    .pel-page .pel-notice { background: #edf4ff; border-color: #9ec5fe; border-left: 4px solid #0d6efd; color: #1e3a5f; }
+    .pel-page .pel-btn { border-color: #94a3b8; color: #1e293b; background: #ffffff; }
+    .pel-page .pel-btn:hover { background: #e7f1ff; border-color: #0b5ed7; color: #084298; }
+    .pel-page .pel-btn-primary { background: #0b5ed7; border-color: #0a58ca; color: #ffffff; }
+    .pel-page .pel-btn-primary:hover { background: #084298; border-color: #073984; color: #ffffff; }
+    .pel-page .pel-btn-ghost-danger { color: #b02a37; border-color: #dc3545; background: #ffffff; }
+    .pel-page .pel-btn-ghost-danger:hover:not(:disabled) { background: #c82333; border-color: #b02a37; color: #ffffff; }
+    .pel-page .pel-badge { border: 1px solid transparent; }
+    .pel-page .pel-badge-success { background: #d1fae5; color: #065f46; border-color: #10b981; }
+    .pel-page .pel-badge-info { background: #dbeafe; color: #084298; border-color: #60a5fa; }
+    .pel-page .pel-badge-finalizada { background: #fef3c7; color: #78350f; border-color: #f59e0b; }
+    .pel-page .pel-badge-inactivo { background: #495057; color: #ffffff; border-color: #343a40; }
+</style>
 
 <div class="pel-crumb">
     <a asp-action="Index">Peluqueros</a> /
@@ -58,7 +106,9 @@
                 <h2 class="pel-card-title"><i class="bi bi-calendar-range me-2 text-primary"></i>1. Información y vigencia de la agenda</h2>
                 @if (Model.EsEdicion && !string.IsNullOrWhiteSpace(Model.SituacionTemporalActual))
                 {
-                    <span class="pel-badge pel-badge-info">Situación actual: @Model.SituacionTemporalActual</span>
+                    <span class="pel-badge @claseSituacionActual">
+                        <span class="pel-dot"></span>Situación actual: @Model.SituacionTemporalActual
+                    </span>
                 }
             </div>
             <div class="pel-card-body">

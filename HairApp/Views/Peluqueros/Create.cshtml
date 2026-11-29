@@ -12,6 +12,42 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/css/peluqueros.css" asp-append-version="true" />
+    <style>
+        .pel-page {
+            --pel-ink: #111827;
+            --pel-muted: #334155;
+            --pel-line: #cbd5e1;
+            --pel-accent: #0b5ed7;
+            --pel-accent-hover: #084298;
+            --pel-accent-soft: #dbeafe;
+            --pel-shadow: 0 4px 14px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+        }
+        .pel-page .text-muted, .pel-page .pel-caption, .pel-page .pel-subtitle, .pel-page .form-text { color: #334155 !important; }
+        .pel-page .pel-crumb { color: #334155; }
+        .pel-page .pel-crumb a { color: #0b5ed7; font-weight: 600; }
+        .pel-page .pel-crumb span { color: #0f172a; font-weight: 700; }
+        .pel-page .pel-title { color: #0b5ed7; }
+        .pel-page .pel-steps .pel-step { background: #f8fbff; border-color: #b6d4fe; color: #1e293b; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05); }
+        .pel-page .pel-steps .pel-step b { color: #0b5ed7; }
+        .pel-page .pel-card { border-color: #cbd5e1; box-shadow: var(--pel-shadow); }
+        .pel-page .pel-card-header { background: #e7f1ff; border-bottom-color: #b6d4fe; }
+        .pel-page .pel-card-title { color: #082f68; }
+        .pel-page .pel-card-title i { color: #0b5ed7 !important; }
+        .pel-page .form-label { color: #1e293b !important; }
+        .pel-page .form-control, .pel-page .form-select { border-color: #94a3b8; color: #111827; }
+        .pel-page .form-control::placeholder { color: #64748b; }
+        .pel-page .form-control:focus, .pel-page .form-select:focus { border-color: #0b5ed7; box-shadow: 0 0 0 0.2rem rgba(11, 94, 215, 0.2); }
+        .pel-page .pel-srv-item { border-color: #cbd5e1; background: #f8fbff; color: #111827; }
+        .pel-page .pel-srv-item:hover { border-color: #0b5ed7; background: #e7f1ff; }
+        .pel-page .pel-table thead th { background: #cfe2ff; color: #052c65; border-bottom: 2px solid #9ec5fe; }
+        .pel-page .pel-table tbody td { border-color: #cbd5e1; color: #111827; }
+        .pel-page .pel-btn { border-color: #94a3b8; color: #1e293b; background: #ffffff; }
+        .pel-page .pel-btn:hover { background: #e7f1ff; border-color: #0b5ed7; color: #084298; }
+        .pel-page .pel-btn-primary { background: #0b5ed7; border-color: #0a58ca; color: #ffffff; }
+        .pel-page .pel-btn-primary:hover { background: #084298; border-color: #073984; color: #ffffff; }
+        .pel-page .pel-btn-ghost-danger { color: #b02a37; border-color: #dc3545; background: #ffffff; }
+        .pel-page .pel-btn-ghost-danger:hover:not(:disabled) { background: #c82333; border-color: #b02a37; color: #ffffff; }
+    </style>
 }
 
 <div class="pel-page">
