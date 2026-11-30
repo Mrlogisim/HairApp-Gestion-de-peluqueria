@@ -1,0 +1,194 @@
+@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model TurnoCalendarioVm
+
+@{
+    ViewData["Title"] = "Calendario de Turnos";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var pasoDias = Model.Vista == "dia" ? 1 : 7;
+    var fechaAnterior = Model.FechaReferencia.AddDays(-pasoDias).ToString("yyyy-MM-dd");
+    var fechaSiguiente = Model.FechaReferencia.AddDays(pasoDias).ToString("yyyy-MM-dd");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/turnos.css" asp-append-version="true" />
+}
+
+@functions {
+    private static string ClaseTurnoCal(string? estado) => EstadosTurno.Normalizar(estado) switch
+    {
+        EstadosTurno.EnProceso => "est-proceso",
+        EstadosTurno.Confirmado => "est-confirmado",
+        EstadosTurno.Concluido => "est-concluido",
+        EstadosTurno.ConcluidoConTardanza => "est-tardanza",
+        EstadosTurno.Cancelado => "est-cancelado",
+        EstadosTurno.Ausente => "est-ausente",
+        _ => string.Empty
+    };
+
+    private static string ClaseBadgeEstado(string? estado) => EstadosTurno.Normalizar(estado) switch
+    {
+        EstadosTurno.Reservado => "trn-badge-reservado",
+        EstadosTurno.Confirmado => "trn-badge-confirmado",
+        EstadosTurno.EnProceso => "trn-badge-proceso",
+        EstadosTurno.Concluido => "trn-badge-concluido",
+        EstadosTurno.ConcluidoConTardanza => "trn-badge-tardanza",
+        EstadosTurno.Cancelado => "trn-badge-cancelado",
+        EstadosTurno.Ausente => "trn-badge-ausente",
+        _ => "trn-badge-neutral"
+    };
+}
+
+<div class="trn-page">
+    <div class="trn-crumb">
+        <a asp-action="Index">Turnos</a> / <span>Calendario y Agenda de Ocupación</span>
+    </div>
+
+    <div class="trn-pagehead">
+        <div>
+            <h1 class="trn-title"><i class="bi bi-calendar3 me-2"></i>Calendario de Turnos</h1>
+            <p class="trn-subtitle">
+                Del @Model.FechaInicioRango.ToString("dd/MM/yyyy") al @Model.FechaFinRango.ToString("dd/MM/yyyy") · Ocupación real sobre disponibilidad laboral vigente.
+            </p>
+        </div>
+        <div class="trn-btn-row">
+            <a asp-action="Index" class="trn-btn"><i class="bi bi-list-ul"></i> Volver al listado</a>
+            <a asp-action="Create" class="trn-btn trn-btn-primary"><i class="bi bi-plus-circle"></i> Reservar turno</a>
+        </div>
+    </div>
+
+    <div class="trn-card mb-3">
+        <div class="trn-card-body">
+            <form method="get" asp-action="Calendario" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label" for="fecha">Fecha de referencia</label>
+                    <input type="date" id="fecha" name="fecha" value="@Model.FechaReferencia.ToString("yyyy-MM-dd")" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="vista">Vista</label>
+                    <select id="vista" name="vista" class="form-select">
+                        <option value="semana" selected="@(Model.Vista == "semana")">Semanal (7 días)</option>
+                        <option value="dia" selected="@(Model.Vista == "dia")">Diaria (1 día)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="idPeluquero">Peluquero</label>
+                    <select id="idPeluquero" name="idPeluquero" class="form-select">
+                        @if (Model.Actor.PuedeGestionarTodos)
+                        {
+                            <option value="">Todos los peluqueros activos</option>
+                        }
+                        @foreach (var p in Model.PeluquerosDisponibles)
+                        {
+                            <option value="@p.IdPeluquero" selected="@(Model.IdPeluqueroSeleccionado == p.IdPeluquero)">
+                                @p.NombreCompleto
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2 justify-content-md-end flex-wrap">
+                    <a asp-action="Calendario" asp-route-fecha="@fechaAnterior" asp-route-vista="@Model.Vista" asp-route-idPeluquero="@Model.IdPeluqueroSeleccionado" class="trn-btn">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                    <button type="submit" class="trn-btn trn-btn-primary">Aplicar</button>
+                    <a asp-action="Calendario" asp-route-fecha="@fechaSiguiente" asp-route-vista="@Model.Vista" asp-route-idPeluquero="@Model.IdPeluqueroSeleccionado" class="trn-btn">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top align-items-center small">
+                <span class="fw-bold text-muted me-1">Referencias:</span>
+                <span class="trn-cal-franja">Horario laboral disponible</span>
+                <span class="trn-cal-nolab py-0 px-2">Día no laborable / sin agenda</span>
+                <span class="trn-badge trn-badge-cancelado"><span class="trn-dot"></span>Excepción / bloqueo</span>
+                <span class="trn-badge trn-badge-reservado"><span class="trn-dot"></span>Reservado</span>
+                <span class="trn-badge trn-badge-confirmado"><span class="trn-dot"></span>Confirmado</span>
+                <span class="trn-badge trn-badge-proceso"><span class="trn-dot"></span>En proceso</span>
+                <span class="trn-badge trn-badge-concluido"><span class="trn-dot"></span>Concluido</span>
+                <span class="trn-badge trn-badge-tardanza"><span class="trn-dot"></span>Concluido con tardanza</span>
+                <span class="trn-badge trn-badge-ausente"><span class="trn-dot"></span>Cancelado / Ausente</span>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Dias.Any())
+    {
+        <div class="trn-cal-grid">
+            @foreach (var dia in Model.Dias)
+            {
+                <section class="trn-cal-day @(dia.EsHoy ? "is-today" : "")">
+                    <div class="trn-cal-dayhead">
+                        <span>@dia.DiaNombre · @dia.Fecha.ToString("dd/MM")</span>
+                        @if (dia.EsHoy)
+                        {
+                            <span class="badge bg-primary">Hoy</span>
+                        }
+                    </div>
+
+                    @if (dia.Peluqueros.Any())
+                    {
+                        foreach (var col in dia.Peluqueros)
+                        {
+                            <div class="trn-cal-pelbox">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong class="small">@col.NombrePeluquero</strong>
+                                    @if (col.TieneAgendaVigente && !col.EsDiaNoLaborable)
+                                    {
+                                        <a asp-action="Create"
+                                           asp-route-fecha="@dia.Fecha.ToString("yyyy-MM-dd")"
+                                           asp-route-idPeluquero="@col.IdPeluquero"
+                                           class="small text-decoration-none fw-semibold">+ Reservar</a>
+                                    }
+                                </div>
+
+                                @if (!col.TieneAgendaVigente)
+                                {
+                                    <div class="trn-cal-nolab">Sin agenda laboral vigente</div>
+                                }
+                                else if (col.EsDiaNoLaborable)
+                                {
+                                    <div class="trn-cal-nolab">Día no laborable</div>
+                                }
+                                else
+                                {
+                                    <div class="mb-1">
+                                        @foreach (var f in col.FranjasLaborales)
+                                        {
+                                            <span class="trn-cal-franja">@f.HoraInicio.ToString("HH:mm")-@f.HoraFin.ToString("HH:mm") (@f.TipoTurno)</span>
+                                        }
+                                    </div>
+                                }
+
+                                @foreach (var ex in col.Excepciones)
+                                {
+                                    <div class="trn-cal-excepcion">
+                                        <strong>Bloqueo @ex.HoraInicio.ToString("HH:mm")-@ex.HoraFin.ToString("HH:mm"):</strong> @ex.Motivo
+                                    </div>
+                                }
+
+                                @foreach (var trn in col.Turnos)
+                                {
+                                    <a asp-action="Details" asp-route-id="@trn.IdTurno" class="trn-cal-turno @ClaseTurnoCal(trn.Estado)">
+                                        <div class="d-flex justify-content-between align-items-center gap-1">
+                                            <span class="fw-bold small">@trn.HoraInicio.ToString("HH:mm")-@trn.HoraFin.ToString("HH:mm")</span>
+                                            <span class="trn-badge @ClaseBadgeEstado(trn.Estado)" style="font-size: 0.66rem; padding: 0.14rem 0.45rem;">@trn.Estado</span>
+                                        </div>
+                                        <div class="small fw-semibold">@trn.ClienteNombreCompleto</div>
+                                        <div class="small text-muted">
+                                            @string.Join(", ", trn.Detalles.Select(d => d.NombreServicio))
+                                        </div>
+                                    </a>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="trn-cal-pelbox small text-muted">No hay peluqueros activos para mostrar.</div>
+                    }
+                </section>
+            }
+        </div>
+    }
+</div>

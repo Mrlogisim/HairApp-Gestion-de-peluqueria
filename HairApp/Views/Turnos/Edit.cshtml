@@ -1,0 +1,39 @@
+@using HairApp.Models.ViewModels
+@model TurnoFormularioPaginaVm
+
+@{
+    ViewData["Title"] = $"Modificar Turno #{Model.IdTurnoEditar}";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/turnos.css" asp-append-version="true" />
+}
+
+<div class="trn-page">
+    <div class="trn-crumb">
+        <a asp-action="Index">Turnos</a> / <a asp-action="Details" asp-route-id="@Model.IdTurnoEditar">Turno #@Model.IdTurnoEditar</a> / <span>Modificar</span>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="trn-pagehead">
+        <div>
+            <h1 class="trn-title"><i class="bi bi-pencil-square me-2"></i>Modificar Turno #@Model.IdTurnoEditar</h1>
+            <p class="trn-subtitle">Reasigná fecha, horario, servicios, peluqueros, cliente u observaciones con revalidación completa.</p>
+        </div>
+        <a asp-action="Details" asp-route-id="@Model.IdTurnoEditar" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al detalle</a>
+    </div>
+
+    <partial name="_TurnoForm" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/turnos.js" asp-append-version="true"></script>
+}

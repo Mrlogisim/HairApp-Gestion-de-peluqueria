@@ -472,19 +472,67 @@ namespace HairApp.Services
             return ServiceResult<List<int>>.Ok(idsUnicos, "OK");
         }
 
+        public async Task<ServiceResult<List<ServicioInsumoInputVm>>> ValidarInsumosConCantidadParaServicioAsync(
+            List<ServicioInsumoInputVm>? items,
+            int? idServicioExistente = null)
+        {
+            var lista = items ?? new List<ServicioInsumoInputVm>();
+            if (lista.Count == 0)
+                return ServiceResult<List<ServicioInsumoInputVm>>.Ok(new List<ServicioInsumoInputVm>(), "OK");
+
+            if (lista.Any(x => x.IdTipoInsumo <= 0))
+                return ServiceResult<List<ServicioInsumoInputVm>>.Fail("Se incluyó un identificador de tipo de insumo inválido.");
+
+            if (lista.Any(x => x.CantidadEstimada <= 0m))
+                return ServiceResult<List<ServicioInsumoInputVm>>.Fail("La cantidad estimada de cada insumo asociado al servicio debe ser mayor a 0.");
+
+            if (lista.GroupBy(x => x.IdTipoInsumo).Any(g => g.Count() > 1))
+                return ServiceResult<List<ServicioInsumoInputVm>>.Fail("No se puede repetir un mismo tipo de insumo en la receta del servicio.");
+
+            var idsSolicitados = lista.Select(x => x.IdTipoInsumo).ToList();
+            var validIds = await ValidarInsumosParaServicioAsync(idsSolicitados, idServicioExistente);
+            if (!validIds.Succeeded)
+                return ServiceResult<List<ServicioInsumoInputVm>>.Fail(validIds.Message);
+
+            var normalizados = lista
+                .Select(x => new ServicioInsumoInputVm
+                {
+                    IdTipoInsumo = x.IdTipoInsumo,
+                    CantidadEstimada = Math.Round(x.CantidadEstimada, 3, MidpointRounding.AwayFromZero)
+                })
+                .ToList();
+
+            return ServiceResult<List<ServicioInsumoInputVm>>.Ok(normalizados, "OK");
+        }
+
         public async Task<ServiceResult<Servicio>> CrearConAsociacionesAsync(
             Servicio servicio,
             List<int>? insumosIds,
             List<ServicioEquipamientoInputVm>? equipamientos,
-            int? idUsuario = null)
+            int? idUsuario = null,
+            List<ServicioInsumoInputVm>? insumosConCantidad = null)
         {
             var validBase = await ValidarServicioBaseAsync(servicio);
             if (validBase.Error != null)
                 return ServiceResult<Servicio>.Fail(validBase.Error.Message);
 
-            var validIns = await ValidarInsumosParaServicioAsync(insumosIds);
-            if (!validIns.Succeeded)
-                return ServiceResult<Servicio>.Fail(validIns.Message);
+            List<ServicioInsumoInputVm> insumosFinal;
+            if (insumosConCantidad != null)
+            {
+                var validConCant = await ValidarInsumosConCantidadParaServicioAsync(insumosConCantidad);
+                if (!validConCant.Succeeded)
+                    return ServiceResult<Servicio>.Fail(validConCant.Message);
+                insumosFinal = validConCant.Data!;
+            }
+            else
+            {
+                var validIns = await ValidarInsumosParaServicioAsync(insumosIds);
+                if (!validIns.Succeeded)
+                    return ServiceResult<Servicio>.Fail(validIns.Message);
+                insumosFinal = validIns.Data!
+                    .Select(id => new ServicioInsumoInputVm { IdTipoInsumo = id, CantidadEstimada = 0m })
+                    .ToList();
+            }
 
             var validEq = await ValidarEquipamientosParaServicioAsync(equipamientos);
             if (!validEq.Succeeded)
@@ -500,13 +548,13 @@ namespace HairApp.Services
                 _context.Servicios.Add(servicio);
                 await _context.SaveChangesAsync();
 
-                foreach (var idTipoInsumo in validIns.Data!)
+                foreach (var itemIns in insumosFinal)
                 {
                     _context.ServicioInsumo.Add(new ServicioInsumo
                     {
                         Id_Servicio = servicio.Id_servicio,
-                        Id_TipoInsumo = idTipoInsumo,
-                        Cantidad_Estimada = 0m
+                        Id_TipoInsumo = itemIns.IdTipoInsumo,
+                        Cantidad_Estimada = itemIns.CantidadEstimada
                     });
                 }
 
@@ -517,7 +565,7 @@ namespace HairApp.Services
                     "Alta",
                     "Servicio",
                     ResultadosAuditoria.Exito,
-                    $"Alta de servicio #{servicio.Id_servicio}: '{servicio.Nombre}' (${servicio.Precio:N2}, {servicio.Duracion} min, Insumos: {validIns.Data.Count}, Equipamientos: {validEq.Data!.Count}).");
+                    $"Alta de servicio #{servicio.Id_servicio}: '{servicio.Nombre}' (${servicio.Precio:N2}, {servicio.Duracion} min, Insumos: {insumosFinal.Count}, Equipamientos: {validEq.Data!.Count}).");
 
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -536,7 +584,8 @@ namespace HairApp.Services
             Servicio servicio,
             List<int>? insumosIds,
             List<ServicioEquipamientoInputVm>? equipamientos,
-            int? idUsuario = null)
+            int? idUsuario = null,
+            List<ServicioInsumoInputVm>? insumosConCantidad = null)
         {
             var existente = await _context.Servicios
                 .FirstOrDefaultAsync(s => s.Id_servicio == servicio.Id_servicio);
@@ -580,9 +629,24 @@ namespace HairApp.Services
                 }
             }
 
-            var validIns = await ValidarInsumosParaServicioAsync(insumosIds, servicio.Id_servicio);
-            if (!validIns.Succeeded)
-                return ServiceResult<Servicio>.Fail(validIns.Message);
+            var usarConCantidad = insumosConCantidad != null;
+            List<ServicioInsumoInputVm> insumosFinal;
+            if (usarConCantidad)
+            {
+                var validConCant = await ValidarInsumosConCantidadParaServicioAsync(insumosConCantidad, servicio.Id_servicio);
+                if (!validConCant.Succeeded)
+                    return ServiceResult<Servicio>.Fail(validConCant.Message);
+                insumosFinal = validConCant.Data!;
+            }
+            else
+            {
+                var validIns = await ValidarInsumosParaServicioAsync(insumosIds, servicio.Id_servicio);
+                if (!validIns.Succeeded)
+                    return ServiceResult<Servicio>.Fail(validIns.Message);
+                insumosFinal = validIns.Data!
+                    .Select(id => new ServicioInsumoInputVm { IdTipoInsumo = id, CantidadEstimada = 0m })
+                    .ToList();
+            }
 
             var validEq = await ValidarEquipamientosParaServicioAsync(equipamientos, servicio.Id_servicio);
             if (!validEq.Succeeded)
@@ -601,24 +665,29 @@ namespace HairApp.Services
                 var insumosExistentes = await _context.ServicioInsumo
                     .Where(s => s.Id_Servicio == existente.Id_servicio)
                     .ToListAsync();
-                var insumosNuevos = validIns.Data!.ToHashSet();
+                var insumosNuevosIds = insumosFinal.Select(x => x.IdTipoInsumo).ToHashSet();
 
                 var insumosAEliminar = insumosExistentes
-                    .Where(s => !insumosNuevos.Contains(s.Id_TipoInsumo))
+                    .Where(s => !insumosNuevosIds.Contains(s.Id_TipoInsumo))
                     .ToList();
                 if (insumosAEliminar.Count > 0)
                     _context.ServicioInsumo.RemoveRange(insumosAEliminar);
 
-                var insumosYaPresentes = insumosExistentes.Select(s => s.Id_TipoInsumo).ToHashSet();
-                foreach (var idTipoInsumo in insumosNuevos)
+                var mapaExistentes = insumosExistentes.ToDictionary(s => s.Id_TipoInsumo);
+                foreach (var itemIns in insumosFinal)
                 {
-                    if (!insumosYaPresentes.Contains(idTipoInsumo))
+                    if (mapaExistentes.TryGetValue(itemIns.IdTipoInsumo, out var existenteRel))
+                    {
+                        if (usarConCantidad)
+                            existenteRel.Cantidad_Estimada = itemIns.CantidadEstimada;
+                    }
+                    else
                     {
                         _context.ServicioInsumo.Add(new ServicioInsumo
                         {
                             Id_Servicio = existente.Id_servicio,
-                            Id_TipoInsumo = idTipoInsumo,
-                            Cantidad_Estimada = 0m
+                            Id_TipoInsumo = itemIns.IdTipoInsumo,
+                            Cantidad_Estimada = itemIns.CantidadEstimada
                         });
                     }
                 }
@@ -652,7 +721,9 @@ namespace HairApp.Services
                 .AnyAsync(td =>
                     td.Id_Servicio == idServicio &&
                     td.Turno != null &&
-                    (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado"));
+                    (td.Turno.Estado == EstadosTurno.Reservado ||
+                     td.Turno.Estado == EstadosTurno.Confirmado ||
+                     td.Turno.Estado == EstadosTurno.EnProceso));
 
             if (tieneTurnosActivos)
                 return "No es posible desactivar el servicio porque está asociado a turnos activos (Reservado o Confirmado).";

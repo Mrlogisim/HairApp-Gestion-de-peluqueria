@@ -281,6 +281,9 @@ namespace HairApp.Models.ViewModels
         public PeluqueroPerfilEditarDto DatosPersonales { get; set; } = new();
         public List<PeluqueroServicioResumenVm> Servicios { get; set; } = new();
         public List<AgendaPeluqueroResumenVm> Agendas { get; set; } = new();
+        public List<TurnoItemVm> TurnosHoy { get; set; } = new();
+        public List<TurnoItemVm> ProximosTurnos { get; set; } = new();
+        public List<TurnoItemVm> HistorialTurnosConcluidos { get; set; } = new();
     }
 
     public class AgendaCrearDto

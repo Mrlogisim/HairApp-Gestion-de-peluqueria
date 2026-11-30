@@ -520,7 +520,9 @@ namespace HairApp.Services
                 .AsNoTracking()
                 .Where(td => td.Id_Peluquero == idPeluquero &&
                              td.Turno != null &&
-                             (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                             (td.Turno.Estado == EstadosTurno.Reservado ||
+                              td.Turno.Estado == EstadosTurno.Confirmado ||
+                              td.Turno.Estado == EstadosTurno.EnProceso) &&
                              (td.Turno.Fecha > hoyLocal ||
                               (td.Turno.Fecha == hoyLocal && td.Turno.Hora_Fin > horaActualLocal)))
                 .Select(td => new
@@ -767,7 +769,9 @@ namespace HairApp.Services
                 .AsNoTracking()
                 .Where(td => td.Id_Peluquero == idPeluquero &&
                              td.Turno != null &&
-                             (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                             (td.Turno.Estado == EstadosTurno.Reservado ||
+                              td.Turno.Estado == EstadosTurno.Confirmado ||
+                              td.Turno.Estado == EstadosTurno.EnProceso) &&
                              td.Turno.Fecha >= localDesdeDate &&
                              td.Turno.Fecha <= localHastaDate &&
                              (td.Turno.Fecha > hoyLocal ||
@@ -1178,7 +1182,9 @@ namespace HairApp.Services
                 .Where(td => td.Id_Peluquero == idPeluquero &&
                              td.Turno != null &&
                              td.Turno.Fecha == fecha &&
-                             (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                             (td.Turno.Estado == EstadosTurno.Reservado ||
+                              td.Turno.Estado == EstadosTurno.Confirmado ||
+                              td.Turno.Estado == EstadosTurno.EnProceso) &&
                              (!idTurnoExcluir.HasValue || td.Id_Turno != idTurnoExcluir.Value) &&
                              td.Turno.Hora_Inicio < horaFin &&
                              horaInicio < td.Turno.Hora_Fin)

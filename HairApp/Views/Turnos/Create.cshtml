@@ -1,0 +1,46 @@
+@using HairApp.Models.ViewModels
+@model TurnoFormularioPaginaVm
+
+@{
+    ViewData["Title"] = Model.EsAtencionEspontanea ? "Atención Espontánea - Turnos" : "Reservar Turno";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/turnos.css" asp-append-version="true" />
+}
+
+<div class="trn-page">
+    <div class="trn-crumb">
+        <a asp-action="Index">Turnos</a> / <span>@(Model.EsAtencionEspontanea ? "Atención espontánea" : "Reservar turno")</span>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="trn-pagehead">
+        <div>
+            <h1 class="trn-title">
+                <i class="bi @(Model.EsAtencionEspontanea ? "bi-lightning-charge" : "bi-calendar-plus") me-2"></i>
+                @(Model.EsAtencionEspontanea ? "Registrar Atención Espontánea" : "Reservar Turno")
+            </h1>
+            <p class="trn-subtitle">
+                @(Model.EsAtencionEspontanea
+                    ? "Ingreso inmediato para cliente presente en el salón; el turno iniciará en estado 'En proceso'."
+                    : "Programá una reserva validando agenda laboral, excepciones, superposiciones, equipamiento y promociones.")
+            </p>
+        </div>
+        <a asp-action="Index" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al listado</a>
+    </div>
+
+    <partial name="_TurnoForm" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/turnos.js" asp-append-version="true"></script>
+}

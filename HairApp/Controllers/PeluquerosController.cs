@@ -20,6 +20,7 @@ namespace HairApp.Controllers
         private readonly UserManager<Usuario> _userManager;
         private readonly SignInManager<Usuario> _signInManager;
         private readonly IWebHostEnvironment _env;
+        private readonly TurnoService? _turnoService;
 
         public PeluquerosController(
             PeluqueroService peluqueroService,
@@ -27,7 +28,8 @@ namespace HairApp.Controllers
             ServicioService servicioService,
             UserManager<Usuario> userManager,
             SignInManager<Usuario> signInManager,
-            IWebHostEnvironment env)
+            IWebHostEnvironment env,
+            TurnoService? turnoService = null)
         {
             _peluqueroService = peluqueroService;
             _agendaService = agendaService;
@@ -35,6 +37,7 @@ namespace HairApp.Controllers
             _userManager = userManager;
             _signInManager = signInManager;
             _env = env;
+            _turnoService = turnoService;
         }
 
         private int? ObtenerUsuarioIdActual()
@@ -717,6 +720,18 @@ namespace HairApp.Controllers
             var perfil = await _peluqueroService.ObtenerMiPerfilAsync(userId.Value);
             if (perfil == null)
                 return Forbid();
+
+            if (_turnoService != null)
+            {
+                var actor = await _turnoService.ObtenerContextoActorAsync(userId.Value);
+                if (actor != null)
+                {
+                    var (hoy, proximos, historial) = await _turnoService.ObtenerResumenTurnosPeluqueroAsync(perfil.IdPeluquero, actor);
+                    perfil.TurnosHoy = hoy;
+                    perfil.ProximosTurnos = proximos;
+                    perfil.HistorialTurnosConcluidos = historial;
+                }
+            }
 
             int agendaSel = 0;
             if (agendaId.HasValue && perfil.Agendas.Any(a => a.IdAgenda == agendaId.Value))

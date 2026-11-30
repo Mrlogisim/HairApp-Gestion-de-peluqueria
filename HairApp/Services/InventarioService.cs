@@ -1073,5 +1073,135 @@ namespace HairApp.Services
 
             return resultado;
         }
+
+        // ==================================================================
+        // 5. CONSULTA DE STOCK Y CONSUMO TRANSACCIONAL PARA TURNOS
+        // ==================================================================
+        public async Task<Dictionary<int, decimal>> ObtenerStockDisponiblePorTiposAsync(
+            IReadOnlyCollection<int> idsTiposInsumo,
+            DateOnly fechaOperacion)
+        {
+            var idsUnicos = idsTiposInsumo.Where(id => id > 0).Distinct().ToList();
+            var resultado = idsUnicos.ToDictionary(id => id, _ => 0m);
+            if (idsUnicos.Count == 0)
+                return resultado;
+
+            var disponibles = await _context.Insumos
+                .AsNoTracking()
+                .Where(i => i.Lote != null &&
+                            idsUnicos.Contains(i.Lote.IdTipoInsumo) &&
+                            (i.Estado == EstadosInsumo.Abierto || i.Estado == EstadosInsumo.Cerrado) &&
+                            i.CantidadRestante > 0m &&
+                            (i.Lote.FechaVencimiento == null || i.Lote.FechaVencimiento >= fechaOperacion))
+                .GroupBy(i => i.Lote!.IdTipoInsumo)
+                .Select(g => new { IdTipoInsumo = g.Key, Total = g.Sum(x => x.CantidadRestante) })
+                .ToListAsync();
+
+            foreach (var item in disponibles)
+            {
+                resultado[item.IdTipoInsumo] = item.Total;
+            }
+
+            return resultado;
+        }
+
+        /// <summary>
+        /// Consume una cantidad de un TipoInsumo priorizando envases abiertos y próximos a vencer (FEFO/FIFO).
+        /// Debe invocarse dentro de una transacción activa; persiste los movimientos en el DbContext sin confirmar la transacción.
+        /// </summary>
+        public async Task<ServiceResult<List<MovimientoInventario>>> ConsumirTipoInsumoEnTransaccionAsync(
+            int idTipoInsumo,
+            decimal cantidadRequerida,
+            int idUsuario,
+            string motivo,
+            DateOnly fechaOperacion)
+        {
+            if (idUsuario <= 0)
+                return ServiceResult<List<MovimientoInventario>>.Fail("No se pudo identificar al usuario responsable del consumo.");
+
+            if (idTipoInsumo <= 0 || cantidadRequerida <= 0m)
+                return ServiceResult<List<MovimientoInventario>>.Fail("La cantidad a consumir debe ser mayor a 0.");
+
+            var tipo = await _context.TiposInsumo
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.IdTipoInsumo == idTipoInsumo);
+
+            if (tipo == null)
+                return ServiceResult<List<MovimientoInventario>>.Fail($"El tipo de insumo #{idTipoInsumo} no existe.");
+
+            var candidatos = await _context.Insumos
+                .Include(i => i.Lote)
+                .Where(i => i.Lote != null &&
+                            i.Lote.IdTipoInsumo == idTipoInsumo &&
+                            (i.Estado == EstadosInsumo.Abierto || i.Estado == EstadosInsumo.Cerrado) &&
+                            i.CantidadRestante > 0m &&
+                            (i.Lote.FechaVencimiento == null || i.Lote.FechaVencimiento >= fechaOperacion))
+                .ToListAsync();
+
+            var ordenados = candidatos
+                .OrderBy(i => i.Estado == EstadosInsumo.Abierto ? 0 : 1)
+                .ThenBy(i => i.Lote!.FechaVencimiento.HasValue ? 0 : 1)
+                .ThenBy(i => i.Lote!.FechaVencimiento ?? DateOnly.MaxValue)
+                .ThenBy(i => i.Lote!.FechaIngreso)
+                .ThenBy(i => i.IdInsumo)
+                .ToList();
+
+            var disponibleTotal = ordenados.Sum(i => i.CantidadRestante);
+            if (disponibleTotal < cantidadRequerida)
+            {
+                return ServiceResult<List<MovimientoInventario>>.Fail(
+                    $"Stock insuficiente para '{tipo.Nombre}': se requieren {cantidadRequerida:0.###} {tipo.UnidadMedida} y solo hay {disponibleTotal:0.###} {tipo.UnidadMedida} disponibles (no vencidos).");
+            }
+
+            var restantePorConsumir = cantidadRequerida;
+            var ahoraUtc = DateTime.UtcNow;
+            var motivoLimpio = string.IsNullOrWhiteSpace(motivo)
+                ? $"Consumo automático por turno ({tipo.Nombre})"
+                : motivo.Trim();
+            var movimientos = new List<MovimientoInventario>();
+
+            foreach (var insumo in ordenados)
+            {
+                if (restantePorConsumir <= 0m)
+                    break;
+
+                var aDescontar = Math.Min(insumo.CantidadRestante, restantePorConsumir);
+                if (aDescontar <= 0m)
+                    continue;
+
+                insumo.CantidadRestante -= aDescontar;
+                insumo.FechaApertura ??= fechaOperacion;
+                insumo.Estado = insumo.CantidadRestante == 0m ? EstadosInsumo.Agotado : EstadosInsumo.Abierto;
+                restantePorConsumir -= aDescontar;
+
+                var mov = new MovimientoInventario
+                {
+                    IdInsumo = insumo.IdInsumo,
+                    IdUsuario = idUsuario,
+                    Fecha = ahoraUtc,
+                    TipoMovimiento = TiposMovimientoInventario.Consumo,
+                    Cantidad = aDescontar,
+                    Motivo = motivoLimpio
+                };
+                _context.MovimientosInventario.Add(mov);
+                movimientos.Add(mov);
+
+                _auditoriaService.AgregarSinGuardar(
+                    idUsuario,
+                    "MovimientoInventario",
+                    "Insumo",
+                    ResultadosAuditoria.Exito,
+                    $"Consumo en insumo #{insumo.IdInsumo} ({tipo.Nombre}): {aDescontar:0.###} {tipo.UnidadMedida}. Restante: {insumo.CantidadRestante:0.###}. Motivo: {motivoLimpio}");
+            }
+
+            if (restantePorConsumir > 0m)
+            {
+                return ServiceResult<List<MovimientoInventario>>.Fail(
+                    $"No se pudo completar el consumo de '{tipo.Nombre}' sin generar existencias negativas.");
+            }
+
+            await _context.SaveChangesAsync();
+            return ServiceResult<List<MovimientoInventario>>.Ok(movimientos, "Consumo de insumo registrado.");
+        }
     }
 }

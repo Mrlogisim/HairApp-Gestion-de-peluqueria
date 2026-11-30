@@ -218,4 +218,138 @@ namespace HairApp.Models
             return Vigente;
         }
     }
+
+    public static class EstadosTurno
+    {
+        public const string Reservado = "Reservado";
+        public const string Confirmado = "Confirmado";
+        public const string EnProceso = "En proceso";
+        public const string Concluido = "Concluido";
+        public const string ConcluidoConTardanza = "Concluido con tardanza";
+        public const string Cancelado = "Cancelado";
+        public const string Ausente = "Ausente";
+
+        public static readonly string[] Todos =
+        [
+            Reservado,
+            Confirmado,
+            EnProceso,
+            Concluido,
+            ConcluidoConTardanza,
+            Cancelado,
+            Ausente
+        ];
+
+        public static readonly string[] Activos =
+        [
+            Reservado,
+            Confirmado,
+            EnProceso
+        ];
+
+        public static readonly string[] Finales =
+        [
+            Concluido,
+            ConcluidoConTardanza,
+            Cancelado,
+            Ausente
+        ];
+
+        public static bool EsActivo(string? estado)
+        {
+            var norm = Normalizar(estado);
+            return norm == Reservado || norm == Confirmado || norm == EnProceso;
+        }
+
+        public static bool EsFinalizado(string? estado)
+        {
+            var norm = Normalizar(estado);
+            return norm == Concluido || norm == ConcluidoConTardanza;
+        }
+
+        public static bool EsFinal(string? estado)
+        {
+            var norm = Normalizar(estado);
+            return norm != null && Finales.Contains(norm);
+        }
+
+        public static string? Normalizar(string? estado)
+        {
+            if (string.IsNullOrWhiteSpace(estado))
+                return null;
+
+            var t = estado.Trim();
+            foreach (var permitido in Todos)
+            {
+                if (string.Equals(t, permitido, StringComparison.OrdinalIgnoreCase))
+                    return permitido;
+            }
+
+            if (string.Equals(t, "EnProceso", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "En curso", StringComparison.OrdinalIgnoreCase))
+            {
+                return EnProceso;
+            }
+
+            if (string.Equals(t, "Programado", StringComparison.OrdinalIgnoreCase))
+                return Reservado;
+
+            if (string.Equals(t, "ConcluidoConTardanza", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t, "Concluido tardanza", StringComparison.OrdinalIgnoreCase))
+            {
+                return ConcluidoConTardanza;
+            }
+
+            return null;
+        }
+    }
+
+    public static class SituacionTemporalTurno
+    {
+        public const string Programado = "Programado";
+        public const string Proximo = "Próximo a comenzar";
+        public const string EnCurso = "En curso";
+        public const string PorConcluir = "Por concluir";
+        public const string Finalizado = "Finalizado";
+        public const string Cerrado = "Cerrado";
+
+        public static string Calcular(
+            string? estadoPersistido,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            TimeOnly horaFin,
+            DateTime ahoraSalonLocal)
+        {
+            var estado = EstadosTurno.Normalizar(estadoPersistido) ?? estadoPersistido ?? string.Empty;
+            if (EstadosTurno.EsFinalizado(estado))
+                return Finalizado;
+
+            if (estado == EstadosTurno.Cancelado || estado == EstadosTurno.Ausente)
+                return Cerrado;
+
+            var inicio = fecha.ToDateTime(horaInicio);
+            var fin = fecha.ToDateTime(horaFin);
+
+            if (estado == EstadosTurno.EnProceso)
+                return ahoraSalonLocal >= fin ? PorConcluir : EnCurso;
+
+            if (ahoraSalonLocal >= fin)
+                return PorConcluir;
+
+            if (ahoraSalonLocal >= inicio)
+                return EnCurso;
+
+            if (ahoraSalonLocal >= inicio.AddMinutes(-30))
+                return Proximo;
+
+            return Programado;
+        }
+    }
+
+    public static class EstadosVentaTurno
+    {
+        public const string Pagada = "Pagada";
+        public const string Pendiente = "Pendiente";
+        public const string Anulada = "Anulada";
+    }
 }

@@ -594,7 +594,9 @@ namespace HairApp.Services
                 .Where(td => td.Id_Peluquero == idPeluquero &&
                              serviciosAQuitar.Contains(td.Id_Servicio) &&
                              td.Turno != null &&
-                             (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                             (td.Turno.Estado == EstadosTurno.Reservado ||
+                              td.Turno.Estado == EstadosTurno.Confirmado ||
+                              td.Turno.Estado == EstadosTurno.EnProceso) &&
                              (td.Turno.Fecha > hoyLocal ||
                               (td.Turno.Fecha == hoyLocal && td.Turno.Hora_Fin > horaActualLocal)))
                 .Select(td => new { td.Id_Turno, ServicioNombre = td.Servicio!.Nombre })
@@ -955,7 +957,9 @@ namespace HairApp.Services
                 .AsNoTracking()
                 .AnyAsync(td => td.Id_Peluquero == idPeluquero &&
                                 td.Turno != null &&
-                                (td.Turno.Estado == "Reservado" || td.Turno.Estado == "Confirmado") &&
+                                (td.Turno.Estado == EstadosTurno.Reservado ||
+                                 td.Turno.Estado == EstadosTurno.Confirmado ||
+                                 td.Turno.Estado == EstadosTurno.EnProceso) &&
                                 (td.Turno.Fecha > hoyLocal ||
                                  (td.Turno.Fecha == hoyLocal && td.Turno.Hora_Fin > horaActualLocal)));
 

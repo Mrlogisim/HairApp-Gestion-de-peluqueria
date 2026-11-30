@@ -1,0 +1,333 @@
+@using System.Text.Json
+@using HairApp.Models.ViewModels
+@model TurnoFormularioPaginaVm
+
+@{
+    var esEdicion = Model.EsEdicion;
+    var esEspontaneo = Model.EsAtencionEspontanea;
+
+    var idTurnoExcluir = esEdicion ? Model.IdTurnoEditar : (int?)null;
+    var cantidadPersonas = esEdicion ? Model.InputEditar.CantidadPersonas : Model.InputCrear.CantidadPersonas;
+    var idClienteExistente = esEdicion ? Model.InputEditar.IdClienteExistente : Model.InputCrear.IdClienteExistente;
+    var cliNombre = esEdicion ? Model.InputEditar.ClienteNombre : Model.InputCrear.ClienteNombre;
+    var cliApellido = esEdicion ? Model.InputEditar.ClienteApellido : Model.InputCrear.ClienteApellido;
+    var cliTel = esEdicion ? Model.InputEditar.ClienteTelefono : Model.InputCrear.ClienteTelefono;
+    var cliDni = esEdicion ? Model.InputEditar.ClienteDni : Model.InputCrear.ClienteDni;
+    var fecha = esEdicion ? Model.InputEditar.Fecha : Model.InputCrear.Fecha;
+    var horaInicio = esEdicion ? Model.InputEditar.HoraInicio : Model.InputCrear.HoraInicio;
+    var horaFinManual = esEdicion ? Model.InputEditar.HoraFinManual : Model.InputCrear.HoraFinManual;
+    var confirmarDurMenor = esEdicion ? Model.InputEditar.ConfirmarDuracionMenor : Model.InputCrear.ConfirmarDuracionMenor;
+    var observacion = esEdicion ? Model.InputEditar.Observacion : Model.InputCrear.Observacion;
+    var idPromoSel = esEdicion ? Model.InputEditar.IdPromocionSeleccionada : Model.InputCrear.IdPromocionSeleccionada;
+    var asignaciones = esEdicion ? Model.InputEditar.Asignaciones : Model.InputCrear.Asignaciones;
+
+    var mapaAsig = asignaciones
+        .Where(a => a.IdServicio > 0)
+        .GroupBy(a => a.IdServicio)
+        .ToDictionary(g => g.Key, g => g.First().IdPeluquero);
+
+    var initialPayload = new
+    {
+        idTurnoExcluir = idTurnoExcluir,
+        esEspontaneo = esEspontaneo,
+        idPromocionSeleccionada = idPromoSel,
+        asignaciones = asignaciones.Select(a => new { idServicio = a.IdServicio, idPeluquero = a.IdPeluquero })
+    };
+    var jsonOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+}
+
+<div id="trn-form-root">
+    <script id="trn-form-initial-state" type="application/json">@Html.Raw(JsonSerializer.Serialize(initialPayload, jsonOpts))</script>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All" class="alert alert-danger"></div>
+    }
+
+    @foreach (var adv in Model.Advertencias)
+    {
+        <div class="trn-notice trn-notice-warn mb-3">
+            <i class="bi bi-exclamation-triangle me-2"></i>@adv
+        </div>
+    }
+
+    <form id="trn-main-form" asp-action="@(esEdicion ? "Edit" : "Create")" method="post">
+        @Html.AntiForgeryToken()
+        @if (esEdicion)
+        {
+            <input type="hidden" name="IdTurno" value="@Model.IdTurnoEditar" />
+        }
+        else
+        {
+            <input type="hidden" name="EsAtencionEspontanea" value="@(esEspontaneo ? "true" : "false")" />
+        }
+
+        <div id="trn-asignaciones-hidden"></div>
+
+        <div class="trn-form-layout">
+            <div class="d-flex flex-column gap-3">
+                @* Sección 1: Modalidad y Personas *@
+                <section class="trn-card">
+                    <div class="trn-card-header">
+                        <h2 class="trn-card-title"><span class="trn-step-num">1</span>Modalidad y cantidad de personas</h2>
+                    </div>
+                    <div class="trn-card-body row g-3 align-items-center">
+                        <div class="col-md-5">
+                            <label class="form-label" for="CantidadPersonas">Cantidad de personas *</label>
+                            <input type="number" id="CantidadPersonas" name="CantidadPersonas" value="@cantidadPersonas" min="1" max="1" class="form-control" readonly />
+                            <div class="form-text">El modelo de datos vigente admite 1 persona (un cliente) por turno.</div>
+                        </div>
+                        <div class="col-md-7">
+                            @if (!esEdicion)
+                            {
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <a asp-action="Create" asp-route-espontaneo="false" class="trn-btn trn-btn-sm @(!esEspontaneo ? "trn-btn-primary" : "")">
+                                        <i class="bi bi-calendar-plus"></i> Reserva anticipada
+                                    </a>
+                                    <a asp-action="Create" asp-route-espontaneo="true" class="trn-btn trn-btn-sm @(esEspontaneo ? "trn-btn-warning" : "")">
+                                        <i class="bi bi-lightning-charge"></i> Atención espontánea (En proceso)
+                                    </a>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="trn-badge trn-badge-reservado">Editando turno #@Model.IdTurnoEditar · Estado: @Model.EstadoActual</span>
+                            }
+                        </div>
+                    </div>
+                </section>
+
+                @* Sección 2: Información del cliente (con o sin cuenta web) *@
+                <section class="trn-card">
+                    <div class="trn-card-header">
+                        <h2 class="trn-card-title"><span class="trn-step-num">2</span>Información del cliente</h2>
+                    </div>
+                    <div class="trn-card-body">
+                        <input type="hidden" id="IdClienteExistente" name="IdClienteExistente" value="@idClienteExistente" />
+
+                        <div class="mb-3">
+                            <label class="form-label" for="trn-cliente-search">Buscar cliente existente (nombre, apellido, DNI o teléfono)</label>
+                            <input type="text" id="trn-cliente-search" class="form-control"
+                                   placeholder="Escribí para buscar y vincular un cliente registrado..." autocomplete="off" />
+                            <div id="trn-cliente-resultados" class="list-group mt-2"></div>
+                        </div>
+
+                        <div id="trn-cliente-seleccionado" class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center @(idClienteExistente.HasValue ? "" : "d-none")">
+                            <span>
+                                <i class="bi bi-person-check me-1"></i>
+                                Cliente vinculado: <strong id="trn-cliente-sel-texto">@cliNombre @cliApellido (Cliente #@idClienteExistente)</strong>
+                            </span>
+                            <button type="button" id="trn-btn-limpiar-cliente" class="trn-btn trn-btn-sm">Cambiar / Nuevo presencial</button>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="ClienteNombre">Nombre *</label>
+                                <input type="text" id="ClienteNombre" name="ClienteNombre" value="@cliNombre" class="form-control" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="ClienteApellido">Apellido *</label>
+                                <input type="text" id="ClienteApellido" name="ClienteApellido" value="@cliApellido" class="form-control" required maxlength="100" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="ClienteTelefono">Teléfono (opcional)</label>
+                                <input type="text" id="ClienteTelefono" name="ClienteTelefono" value="@cliTel" class="form-control" maxlength="30" placeholder="Ej. 3511234567" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="ClienteDni">DNI (opcional)</label>
+                                <input type="text" id="ClienteDni" name="ClienteDni" value="@cliDni" class="form-control" maxlength="20" placeholder="Ej. 30123456" />
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">
+                            No se exige cuenta web ni contraseña. Si indicás DNI o teléfono de un cliente ya registrado, el sistema lo asociará automáticamente sin crear duplicados.
+                        </div>
+                    </div>
+                </section>
+
+                @* Sección 3: Servicios solicitados y Peluqueros asignados *@
+                <section class="trn-card">
+                    <div class="trn-card-header">
+                        <h2 class="trn-card-title"><span class="trn-step-num">3</span>Servicios solicitados y peluqueros asignados</h2>
+                    </div>
+                    <div class="trn-card-body">
+                        @if (Model.ServiciosActivos.Any())
+                        {
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var srv in Model.ServiciosActivos)
+                                {
+                                    var seleccionado = mapaAsig.ContainsKey(srv.IdServicio);
+                                    var idPelSel = seleccionado ? mapaAsig[srv.IdServicio] : 0;
+                                    <div class="trn-srv-item @(seleccionado ? "is-selected" : "")">
+                                        <div class="row g-2 align-items-center">
+                                            <div class="col-md-6">
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input trn-srv-check"
+                                                           type="checkbox"
+                                                           id="srv-chk-@srv.IdServicio"
+                                                           data-servicio-id="@srv.IdServicio"
+                                                           data-servicio-nombre="@srv.Nombre"
+                                                           @(seleccionado ? "checked" : "") />
+                                                    <label class="form-check-label" for="srv-chk-@srv.IdServicio">
+                                                        <strong>@srv.Nombre</strong>
+                                                        <small class="d-block text-muted">@srv.Duracion min · $@srv.Precio.ToString("N2")</small>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6 trn-pel-select-wrap @(seleccionado ? "" : "d-none")">
+                                                <label class="form-label small mb-1" for="pel-sel-@srv.IdServicio">Peluquero habilitado</label>
+                                                <select id="pel-sel-@srv.IdServicio"
+                                                        class="form-select form-select-sm trn-pel-select"
+                                                        data-servicio-id="@srv.IdServicio">
+                                                    <option value="">-- Seleccionar peluquero --</option>
+                                                    @foreach (var pel in Model.PeluquerosActivos)
+                                                    {
+                                                        <option value="@pel.IdPeluquero" selected="@(idPelSel == pel.IdPeluquero)">
+                                                            @pel.NombreCompleto
+                                                        </option>
+                                                    }
+                                                </select>
+                                                <div class="small text-muted mt-1 trn-pel-hint" data-servicio-id="@srv.IdServicio"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="trn-notice trn-notice-danger">No existen servicios activos registrados en el sistema.</div>
+                        }
+                    </div>
+                </section>
+
+                @* Sección 4: Fecha y horario *@
+                <section class="trn-card">
+                    <div class="trn-card-header">
+                        <h2 class="trn-card-title"><span class="trn-step-num">4</span>Fecha y horario</h2>
+                        <button type="button" id="trn-btn-cargar-slots" class="trn-btn trn-btn-sm">
+                            <i class="bi bi-clock"></i> Actualizar horarios disponibles
+                        </button>
+                    </div>
+                    <div class="trn-card-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label" for="Fecha">Fecha *</label>
+                                <input type="date" id="Fecha" name="Fecha" value="@fecha.ToString("yyyy-MM-dd")" class="form-control" required
+                                       readonly="@(esEspontaneo ? "readonly" : null)" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="HoraInicio">Hora de inicio *</label>
+                                <input type="time" id="HoraInicio" name="HoraInicio" value="@horaInicio.ToString("HH:mm")" class="form-control" required />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="HoraFinManual">Hora fin estimada (opcional)</label>
+                                <input type="time" id="HoraFinManual" name="HoraFinManual" value="@(horaFinManual?.ToString("HH:mm"))" class="form-control" />
+                                <div class="form-text">Si se deja vacío, se calcula automáticamente según la duración total.</div>
+                            </div>
+                        </div>
+
+                        <div id="trn-confirmar-duracion-box" class="alert alert-warning py-2 px-3 mb-3 @(confirmarDurMenor ? "" : "d-none")">
+                            <div class="form-check mb-0">
+                                <input type="checkbox" class="form-check-input" id="ConfirmarDuracionMenor" name="ConfirmarDuracionMenor" value="true" @(confirmarDurMenor ? "checked" : "") />
+                                <label class="form-check-label fw-semibold" for="ConfirmarDuracionMenor">
+                                    La hora de finalización manual es menor a la duración estimada de los servicios. Confirmo mantener esa duración reducida.
+                                </label>
+                            </div>
+                        </div>
+
+                        <label class="form-label">Horarios disponibles sugeridos (cubren la duración completa)</label>
+                        <div id="trn-slots-disponibles" class="trn-slot-grid p-2 border rounded bg-light">
+                            <span class="small text-muted">Seleccioná servicios y peluqueros para consultar franjas libres...</span>
+                        </div>
+                    </div>
+                </section>
+
+                @* Sección 5 y 6: Promociones y Observaciones *@
+                <section class="trn-card">
+                    <div class="trn-card-header">
+                        <h2 class="trn-card-title"><span class="trn-step-num">5</span>Promociones y observaciones</h2>
+                    </div>
+                    <div class="trn-card-body row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="IdPromocionSeleccionada">Promoción aplicable (opcional)</label>
+                            <select id="IdPromocionSeleccionada" name="IdPromocionSeleccionada" class="form-select">
+                                <option value="">-- Sin promoción --</option>
+                            </select>
+                            <div class="form-text">Solo se habilitan promociones activas, vigentes en la fecha del turno y cuyo combo esté completo.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="Observacion">Observaciones</label>
+                            <textarea id="Observacion" name="Observacion" rows="2" maxlength="1000" class="form-control"
+                                      placeholder="Indicaciones o comentarios sobre la atención...">@observacion</textarea>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            @* Sección 7: Resumen de la reserva y confirmación *@
+            <aside class="trn-card trn-sticky-summary">
+                <div class="trn-card-header">
+                    <h2 class="trn-card-title"><span class="trn-step-num">6</span>Resumen de la reserva</h2>
+                </div>
+                <div class="trn-card-body">
+                    <div class="trn-kv">
+                        <label>Duración estimada</label>
+                        <strong id="resumen-duracion">0 min</strong>
+                    </div>
+                    <div class="trn-kv">
+                        <label>Fin estimado</label>
+                        <strong id="resumen-hora-fin">-</strong>
+                    </div>
+                    <div class="trn-kv">
+                        <label>Subtotal servicios</label>
+                        <strong id="resumen-subtotal">$0,00</strong>
+                    </div>
+                    <div class="trn-kv">
+                        <label>Descuento promoción</label>
+                        <strong id="resumen-descuento" class="text-success">-$0,00</strong>
+                    </div>
+                    <div class="trn-kv">
+                        <label>Total estimado</label>
+                        <strong id="resumen-total" class="fs-5 text-primary">$0,00</strong>
+                    </div>
+
+                    <div id="resumen-alertas" class="mt-3"></div>
+                    <div id="resumen-recursos" class="mt-2 d-flex flex-column gap-1"></div>
+
+                    <div class="d-grid gap-2 mt-3">
+                        <button type="button" id="trn-btn-revisar-confirmar" class="trn-btn trn-btn-primary">
+                            <i class="bi bi-check2-square"></i> @(esEdicion ? "Revisar y guardar cambios" : "Revisar y confirmar reserva")
+                        </button>
+                        <a asp-action="Index" class="trn-btn">Cancelar</a>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        @* Modal de confirmación final *@
+        <div class="modal fade" id="modalConfirmarTurno" tabindex="-1" aria-labelledby="modalConfirmarLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header trn-modal-header-primary">
+                        <h5 class="modal-title" id="modalConfirmarLabel">
+                            <i class="bi bi-check-circle me-2"></i>@(esEdicion ? "Confirmar Modificación de Turno" : "Confirmar Reserva de Turno")
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="modal-confirmar-resumen"></div>
+                        <div class="trn-notice mt-3 mb-0">
+                            No se descontarán insumos de inventario en esta instancia; la validación de disponibilidad se reconfirmará en el servidor al guardar.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="trn-btn" data-bs-dismiss="modal">Seguir editando</button>
+                        <button type="submit" class="trn-btn trn-btn-success">
+                            <i class="bi bi-check-lg"></i> @(esEdicion ? "Confirmar modificación" : "Confirmar reserva")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>

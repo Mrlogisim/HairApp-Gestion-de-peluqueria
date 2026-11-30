@@ -55,10 +55,13 @@ builder.Services.AddAuthorization(options =>
         policy.Requirements.Add(new GestionPeluquerosRequirement()));
     options.AddPolicy(PoliticasPeluqueros.PolicyPerfilPeluquero, policy =>
         policy.Requirements.Add(new PerfilPeluqueroRequirement()));
+    options.AddPolicy(PoliticasTurnos.PolicyGestionTurnos, policy =>
+        policy.Requirements.Add(new GestionTurnosRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, GestionInventarioHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionPeluquerosHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, PerfilPeluqueroHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, GestionTurnosHandler>();
 
 // Agregar soporte para controladores con vistas
 builder.Services.AddControllersWithViews();
@@ -78,6 +81,7 @@ builder.Services.AddScoped<ServicioService>();
 builder.Services.AddScoped<PromocionService>();
 builder.Services.AddScoped<AgendaPeluqueroService>();
 builder.Services.AddScoped<PeluqueroService>();
+builder.Services.AddScoped<TurnoService>();
 
 
 // Para que primero aparezca el login. Esto es de Identity.Application (?)

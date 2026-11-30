@@ -1,0 +1,365 @@
+@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model TurnoListadoVm
+
+@{
+    ViewData["Title"] = "Gestión de Turnos";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var filtro = Model.Filtro ?? new TurnoFiltroDto();
+    var inicioReg = Model.TotalCount == 0 ? 0 : ((filtro.Pagina - 1) * filtro.CantidadPorPagina) + 1;
+    var finReg = Math.Min(filtro.Pagina * filtro.CantidadPorPagina, Model.TotalCount);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/turnos.css" asp-append-version="true" />
+}
+
+@functions {
+    private static string ClaseBadgeEstado(string? estado) => EstadosTurno.Normalizar(estado) switch
+    {
+        EstadosTurno.Reservado => "trn-badge-reservado",
+        EstadosTurno.Confirmado => "trn-badge-confirmado",
+        EstadosTurno.EnProceso => "trn-badge-proceso",
+        EstadosTurno.Concluido => "trn-badge-concluido",
+        EstadosTurno.ConcluidoConTardanza => "trn-badge-tardanza",
+        EstadosTurno.Cancelado => "trn-badge-cancelado",
+        EstadosTurno.Ausente => "trn-badge-ausente",
+        _ => "trn-badge-neutral"
+    };
+}
+
+<div class="trn-page">
+    <div class="trn-crumb">Gestión Operativa / <span>Turnos</span></div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="trn-pagehead">
+        <div>
+            <h1 class="trn-title"><i class="bi bi-calendar-check me-2"></i>Gestión de Turnos</h1>
+            <p class="trn-subtitle">
+                @(Model.Actor.PuedeGestionarTodos
+                    ? "Administrá reservas anticipadas, atenciones espontáneas, disponibilidad laboral, promociones y finalización de turnos."
+                    : "Consultá y gestioná tus turnos asignados, atenciones en curso y calendario de atención.")
+            </p>
+        </div>
+        <div class="trn-btn-row">
+            <a asp-action="Calendario" class="trn-btn">
+                <i class="bi bi-calendar3"></i> Ver Calendario
+            </a>
+            <a asp-action="Create" asp-route-espontaneo="true" class="trn-btn trn-btn-warning">
+                <i class="bi bi-lightning-charge"></i> Atención espontánea
+            </a>
+            <a asp-action="Create" class="trn-btn trn-btn-primary">
+                <i class="bi bi-plus-circle"></i> Reservar turno
+            </a>
+        </div>
+    </div>
+
+    <div class="trn-stats">
+        <div class="trn-stat">
+            <small>Turnos de hoy</small>
+            <strong>@Model.TurnosHoyCount</strong>
+        </div>
+        <div class="trn-stat trn-stat-activos">
+            <small>Activos hoy (pendientes)</small>
+            <strong>@Model.ActivosHoyCount</strong>
+        </div>
+        <div class="trn-stat trn-stat-proceso">
+            <small>En proceso ahora</small>
+            <strong>@Model.EnProcesoCount</strong>
+        </div>
+        <div class="trn-stat trn-stat-concluidos">
+            <small>Concluidos hoy</small>
+            <strong>@Model.ConcluidosHoyCount</strong>
+        </div>
+    </div>
+
+    <div class="trn-card mb-3">
+        <div class="trn-card-header">
+            <h2 class="trn-card-title"><i class="bi bi-funnel"></i>Filtros y búsqueda de turnos</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                <a asp-action="Index" asp-route-Estado="Activos" class="trn-btn trn-btn-sm @(filtro.Estado == "Activos" ? "trn-btn-primary" : "")">Activos</a>
+                <a asp-action="Index" asp-route-Estado="Todos" class="trn-btn trn-btn-sm @(filtro.Estado == "Todos" ? "trn-btn-primary" : "")">Todos</a>
+                <a asp-action="Index" asp-route-Estado="@EstadosTurno.EnProceso" class="trn-btn trn-btn-sm @(filtro.Estado == EstadosTurno.EnProceso ? "trn-btn-primary" : "")">En proceso</a>
+                <a asp-action="Index" asp-route-Estado="@EstadosTurno.Concluido" class="trn-btn trn-btn-sm @(filtro.Estado == EstadosTurno.Concluido ? "trn-btn-primary" : "")">Concluidos</a>
+            </div>
+        </div>
+        <div class="trn-card-body">
+            <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label" for="ClienteSearch">Cliente (nombre, DNI, teléfono o #turno)</label>
+                    <input type="text" id="ClienteSearch" name="ClienteSearch" value="@filtro.ClienteSearch"
+                           class="form-control" placeholder="Buscar cliente o #..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="FechaDesde">Fecha desde</label>
+                    <input type="date" id="FechaDesde" name="FechaDesde"
+                           value="@(filtro.FechaDesde?.ToString("yyyy-MM-dd"))" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="FechaHasta">Fecha hasta</label>
+                    <input type="date" id="FechaHasta" name="FechaHasta"
+                           value="@(filtro.FechaHasta?.ToString("yyyy-MM-dd"))" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="IdPeluquero">Peluquero</label>
+                    <select id="IdPeluquero" name="IdPeluquero" class="form-select">
+                        <option value="">Todos</option>
+                        @foreach (var pel in Model.PeluquerosFiltro)
+                        {
+                            <option value="@pel.IdPeluquero" selected="@(filtro.IdPeluquero == pel.IdPeluquero)">
+                                @pel.NombreCompleto
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="IdServicio">Servicio</label>
+                    <select id="IdServicio" name="IdServicio" class="form-select">
+                        <option value="">Todos</option>
+                        @foreach (var srv in Model.ServiciosFiltro)
+                        {
+                            <option value="@srv.IdServicio" selected="@(filtro.IdServicio == srv.IdServicio)">
+                                @srv.Nombre
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label" for="Estado">Estado</label>
+                    <select id="Estado" name="Estado" class="form-select">
+                        <option value="Todos" selected="@(filtro.Estado == "Todos")">Todos</option>
+                        <option value="Activos" selected="@(filtro.Estado == "Activos")">Activos</option>
+                        @foreach (var est in EstadosTurno.Todos)
+                        {
+                            <option value="@est" selected="@(filtro.Estado == est)">@est</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="trn-btn">Limpiar filtros</a>
+                    <button type="submit" class="trn-btn trn-btn-primary">
+                        <i class="bi bi-search"></i> Buscar turnos
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="trn-card">
+        <div class="trn-card-header">
+            <h2 class="trn-card-title"><i class="bi bi-list-ul"></i>Listado de turnos (@Model.TotalCount)</h2>
+            @if (Model.TotalCount > 0)
+            {
+                <span class="small fw-semibold text-muted">Mostrando @inicioReg a @finReg de @Model.TotalCount</span>
+            }
+        </div>
+        <div class="trn-table-wrap">
+            <table class="trn-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Fecha y Horario</th>
+                        <th>Cliente</th>
+                        <th>Servicios y Peluqueros</th>
+                        <th>Estado y Condición</th>
+                        <th>Importe</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Items.Any())
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td><strong>#@item.IdTurno</strong></td>
+                                <td>
+                                    <div class="fw-semibold">@item.Fecha.ToString("dd/MM/yyyy")</div>
+                                    <small class="text-muted">@item.HoraInicio.ToString("HH:mm") — @item.HoraFin.ToString("HH:mm")</small>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@item.ClienteNombreCompleto</div>
+                                    <small class="text-muted">
+                                        @(string.IsNullOrWhiteSpace(item.ClienteDni) ? "Sin DNI" : $"DNI {item.ClienteDni}")
+                                        · @(string.IsNullOrWhiteSpace(item.ClienteTelefono) ? "Sin tel." : item.ClienteTelefono)
+                                    </small>
+                                    <div>
+                                        <span class="trn-badge trn-badge-neutral mt-1" style="font-size: 0.68rem;">
+                                            @(item.ClienteTieneCuentaWeb ? "Cuenta web" : "Presencial sin cuenta")
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    @foreach (var det in item.Detalles)
+                                    {
+                                        <span class="trn-pill">
+                                            <i class="bi bi-scissors text-primary"></i>
+                                            @det.NombreServicio · <strong>@det.NombrePeluquero</strong>
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="trn-badge @ClaseBadgeEstado(item.Estado)">
+                                        <span class="trn-dot"></span>@item.Estado
+                                    </span>
+                                    <div class="small text-muted mt-1">@item.SituacionTemporal</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold">$@item.ImporteFinal.ToString("N2")</div>
+                                    <small class="text-muted">
+                                        @(item.TieneVentaRegistrada ? "Venta registrada" : "Estimado")
+                                        @if (item.DescuentoEstimado > 0)
+                                        {
+                                            <span>(Desc. -$@item.DescuentoEstimado.ToString("N2"))</span>
+                                        }
+                                    </small>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                        <a asp-action="Details" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm" title="Ver detalles">
+                                            <i class="bi bi-eye"></i> Detalle
+                                        </a>
+                                        @if (item.PuedeModificar)
+                                        {
+                                            <a asp-action="Edit" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm" title="Modificar turno">
+                                                <i class="bi bi-pencil"></i> Modificar
+                                            </a>
+                                        }
+                                        @if (item.PuedeRegistrar)
+                                        {
+                                            <a asp-action="Registrar" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm trn-btn-success" title="Registrar finalización">
+                                                <i class="bi bi-check2-circle"></i> Registrar
+                                            </a>
+                                        }
+                                        @if (item.PuedeCancelar)
+                                        {
+                                            <button type="button"
+                                                    class="trn-btn trn-btn-sm trn-btn-ghost-danger"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalCancelarTurno"
+                                                    data-turno-id="@item.IdTurno"
+                                                    data-turno-resumen="Turno #@item.IdTurno · @item.ClienteNombreCompleto (@item.Fecha.ToString("dd/MM/yyyy") @item.HoraInicio.ToString("HH:mm"))">
+                                                <i class="bi bi-x-circle"></i> Cancelar
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="bi bi-calendar-x display-6 text-muted d-block mb-2"></i>
+                                <p class="fw-semibold mb-1">No se encontraron turnos con los criterios especificados.</p>
+                                <p class="small text-muted mb-3">Ajustá los filtros de búsqueda o registrá una nueva reserva.</p>
+                                <a asp-action="Create" class="trn-btn trn-btn-primary">
+                                    <i class="bi bi-plus-circle"></i> Reservar turno
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
+                <span class="small text-muted">Página @filtro.Pagina de @Model.TotalPages</span>
+                <nav aria-label="Paginación de turnos">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(filtro.Pagina <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-Pagina="@(filtro.Pagina - 1)"
+                               asp-route-ClienteSearch="@filtro.ClienteSearch"
+                               asp-route-FechaDesde="@(filtro.FechaDesde?.ToString("yyyy-MM-dd"))"
+                               asp-route-FechaHasta="@(filtro.FechaHasta?.ToString("yyyy-MM-dd"))"
+                               asp-route-IdPeluquero="@filtro.IdPeluquero"
+                               asp-route-IdServicio="@filtro.IdServicio"
+                               asp-route-Estado="@filtro.Estado">Anterior</a>
+                        </li>
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == filtro.Pagina ? "active" : "")">
+                                <a class="page-link" asp-action="Index"
+                                   asp-route-Pagina="@i"
+                                   asp-route-ClienteSearch="@filtro.ClienteSearch"
+                                   asp-route-FechaDesde="@(filtro.FechaDesde?.ToString("yyyy-MM-dd"))"
+                                   asp-route-FechaHasta="@(filtro.FechaHasta?.ToString("yyyy-MM-dd"))"
+                                   asp-route-IdPeluquero="@filtro.IdPeluquero"
+                                   asp-route-IdServicio="@filtro.IdServicio"
+                                   asp-route-Estado="@filtro.Estado">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(filtro.Pagina >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-Pagina="@(filtro.Pagina + 1)"
+                               asp-route-ClienteSearch="@filtro.ClienteSearch"
+                               asp-route-FechaDesde="@(filtro.FechaDesde?.ToString("yyyy-MM-dd"))"
+                               asp-route-FechaHasta="@(filtro.FechaHasta?.ToString("yyyy-MM-dd"))"
+                               asp-route-IdPeluquero="@filtro.IdPeluquero"
+                               asp-route-IdServicio="@filtro.IdServicio"
+                               asp-route-Estado="@filtro.Estado">Siguiente</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </div>
+</div>
+
+@* Modal de confirmación explícita para cancelar turno *@
+<div class="modal fade" id="modalCancelarTurno" tabindex="-1" aria-labelledby="modalCancelarLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header trn-modal-header-danger">
+                <h5 class="modal-title" id="modalCancelarLabel">
+                    <i class="bi bi-x-octagon me-2"></i>Confirmar Cancelación de Turno
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form asp-action="Cancelar" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="cancelar-turno-id" name="id" />
+                <div class="modal-body">
+                    <p class="mb-2">¿Confirmás la cancelación del siguiente turno?</p>
+                    <div class="alert alert-light border fw-semibold" id="cancelar-turno-resumen"></div>
+                    <div class="mb-3">
+                        <label class="form-label" for="cancelar-motivo">Motivo de cancelación (opcional)</label>
+                        <input type="text" id="cancelar-motivo" name="motivo" class="form-control" maxlength="200"
+                               placeholder="Ej.: Solicitud del cliente, reprogramación..." />
+                    </div>
+                    <div class="trn-notice trn-notice-danger mb-0">
+                        El turno pasará a estado <strong>Cancelado</strong>, conservará su historial y liberará el horario y equipamiento comprometidos sin descontar insumos.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="trn-btn" data-bs-dismiss="modal">Mantener reserva</button>
+                    <button type="submit" class="btn btn-danger fw-semibold">
+                        <i class="bi bi-x-circle me-1"></i>Confirmar cancelación
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/turnos.js" asp-append-version="true"></script>
+}

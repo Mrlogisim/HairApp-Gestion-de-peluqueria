@@ -141,6 +141,12 @@ namespace HairApp.Models.ViewModels
         public int CantidadServiciosCombo { get; set; }
     }
 
+    public class ServicioInsumoInputVm
+    {
+        public int IdTipoInsumo { get; set; }
+        public decimal CantidadEstimada { get; set; }
+    }
+
     public class ServicioInsumoResumenVm
     {
         public int IdTipoInsumo { get; set; }

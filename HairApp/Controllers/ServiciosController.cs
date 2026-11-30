@@ -113,7 +113,8 @@ namespace HairApp.Controllers
         public async Task<IActionResult> Crear(
             Servicio servicio,
             List<int>? insumosSeleccionados,
-            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null)
+            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null,
+            List<ServicioInsumoInputVm>? insumosConCantidad = null)
         {
             try
             {
@@ -123,11 +124,16 @@ namespace HairApp.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
+                var listaConCant = insumosConCantidad != null && insumosConCantidad.Count > 0
+                    ? insumosConCantidad
+                    : null;
+
                 var res = await _servicioService.CrearConAsociacionesAsync(
                     servicio,
                     insumosSeleccionados,
                     equipamientosSeleccionados,
-                    ObtenerUsuarioIdActual());
+                    ObtenerUsuarioIdActual(),
+                    listaConCant);
 
                 TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
                 return RedirectToAction(nameof(Index));
@@ -147,7 +153,8 @@ namespace HairApp.Controllers
             int Id_servicio,
             Servicio servicio,
             List<int>? insumosSeleccionados,
-            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null)
+            List<ServicioEquipamientoInputVm>? equipamientosSeleccionados = null,
+            List<ServicioInsumoInputVm>? insumosConCantidad = null)
         {
             if (Id_servicio != servicio.Id_servicio)
             {
@@ -163,11 +170,16 @@ namespace HairApp.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
+                var listaConCant = insumosConCantidad != null && insumosConCantidad.Count > 0
+                    ? insumosConCantidad
+                    : null;
+
                 var res = await _servicioService.ActualizarConAsociacionesAsync(
                     servicio,
                     insumosSeleccionados,
                     equipamientosSeleccionados,
-                    ObtenerUsuarioIdActual());
+                    ObtenerUsuarioIdActual(),
+                    listaConCant);
 
                 TempData[res.Succeeded ? "Success" : "Error"] = res.Message;
                 return RedirectToAction(nameof(Index));
@@ -238,7 +250,26 @@ namespace HairApp.Controllers
             var tipos = await _tipoInsumoService.ObtenerActivosAsync();
             return Json(tipos.Select(t => new {
                 id = t.IdTipoInsumo,
-                nombre = string.IsNullOrWhiteSpace(t.Marca) ? t.Nombre : $"{t.Nombre} ({t.Marca})"
+                nombre = string.IsNullOrWhiteSpace(t.Marca) ? t.Nombre : $"{t.Nombre} ({t.Marca})",
+                unidadMedida = t.UnidadMedida,
+                contenidoNeto = t.ContenidoNeto
+            }));
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> ObtenerInsumosDetalleDeServicio(int id)
+        {
+            if (id <= 0 || !await _servicioService.ExisteAsync(id))
+                return Json(Array.Empty<object>());
+
+            var insumos = await _servicioService.ObtenerInsumosDetalleDeServicioAsync(id);
+            return Json(insumos.Select(i => new
+            {
+                idTipoInsumo = i.IdTipoInsumo,
+                nombre = i.Nombre,
+                marca = i.Marca,
+                unidadMedida = i.UnidadMedida,
+                cantidadEstimada = i.CantidadEstimada
             }));
         }
 
@@ -299,7 +330,8 @@ namespace HairApp.Controllers
                     idTipoInsumo = i.IdTipoInsumo,
                     nombre = i.Nombre,
                     marca = i.Marca,
-                    unidadMedida = i.UnidadMedida
+                    unidadMedida = i.UnidadMedida,
+                    cantidadEstimada = i.CantidadEstimada
                 }),
                 equipamientos = equipamientos.Select(e => new
                 {
@@ -324,103 +356,19 @@ namespace HairApp.Controllers
             });
         }
 
-
-        //[HttpGet]
-        //public async Task<JsonResult> ObtenerInsumosDeServicio(int id)
-        //{
-        //    var insumos = await _insumoService.ObtenerTodosAsync();
-        //    var servicios = await _servicioService.ObtenerTodosAsync();
-        //    return Json(insumos.Select(i => new {
-        //        .Where(s => s.Id_Servicio == id)
-        //        .Select(s => s.Id_Insumo)
-        //        .ToListAsync();
-        //    }));    
-        //}
-
-
-        // En ServiciosController.cs
-
         [HttpGet]
         public async Task<JsonResult> ObtenerInsumosDeServicio(int id)
         {
+            if (id <= 0 || !await _servicioService.ExisteAsync(id))
+                return Json(new List<int>());
+
             try
             {
-                Console.WriteLine($"🔍 [CONTROLLER] Buscando insumos para servicio ID: {id}");
-
-                // Validación básica del ID
-                if (id <= 0)
-                {
-                    Console.WriteLine("❌ ID de servicio inválido");
-                    return Json(new List<int>());
-                }
-
-                // Verificar que el servicio existe
-                var servicioExiste = await _servicioService.ExisteAsync(id);
-                if (!servicioExiste)
-                {
-                    Console.WriteLine($"❌ Servicio con ID {id} no existe en la base de datos");
-                    return Json(new List<int>());
-                }
-
-                Console.WriteLine($"✅ Servicio {id} existe, procediendo a buscar insumos...");
-
-                // Intentar obtener los insumos usando el nuevo método del servicio
-                List<int> insumosIds;
-                try
-                {
-                    insumosIds = await _servicioService.ObtenerIdsInsumosPorServicioAsync(id);
-                    Console.WriteLine($"✅ Método del servicio ejecutado. Encontrados: {insumosIds?.Count ?? 0} insumos");
-                }
-                catch (Exception serviceEx)
-                {
-                    Console.WriteLine($"❌ ERROR en ServicioService: {serviceEx.Message}");
-                    Console.WriteLine($"Stack Trace: {serviceEx.StackTrace}");
-
-                    // Fallback: intentar con el contexto directamente
-                    try
-                    {
-                        Console.WriteLine("🔄 Intentando fallback con contexto directo...");
-
-                        // Verificar si la tabla existe usando una consulta simple
-                        var tablaExiste = await _context.Database.CanConnectAsync();
-                        Console.WriteLine($"📊 ¿Conexión a BD exitosa?: {tablaExiste}");
-
-                        if (tablaExiste)
-                        {
-                            // Intentar contar registros en ServicioInsumo
-                            var tieneRegistros = await _context.ServicioInsumo.AnyAsync();
-                            Console.WriteLine($"📊 ¿Tabla ServicioInsumo tiene registros?: {tieneRegistros}");
-
-                            insumosIds = await _context.ServicioInsumo
-                                .Where(si => si.Id_Servicio == id)
-                                .Select(si => si.Id_TipoInsumo)
-                                .ToListAsync();
-                        }
-                        else
-                        {
-                            insumosIds = new List<int>();
-                        }
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        Console.WriteLine($"❌ ERROR en fallback: {fallbackEx.Message}");
-                        insumosIds = new List<int>();
-                    }
-                }
-
-                // Asegurarnos de que no sea null
-                insumosIds ??= new List<int>();
-
-                Console.WriteLine($"🎯 Resultado final: {insumosIds.Count} insumos para servicio {id}");
-
-                return Json(insumosIds);
+                var insumosIds = await _servicioService.ObtenerIdsInsumosPorServicioAsync(id);
+                return Json(insumosIds ?? new List<int>());
             }
-            catch (Exception ex)
+            catch
             {
-                Console.WriteLine($"💥 ERROR CRÍTICO en ObtenerInsumosDeServicio: {ex.Message}");
-                Console.WriteLine($"💥 Stack Trace: {ex.StackTrace}");
-
-                // En caso de error crítico, retornar lista vacía para no romper el frontend
                 return Json(new List<int>());
             }
         }

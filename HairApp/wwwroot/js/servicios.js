@@ -182,7 +182,8 @@ class ServiciosManager {
             const response = await fetch('/Servicios/ObtenerInsumosDisponibles');
             if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
             const data = await response.json();
-            contenedor.innerHTML = this.generarHTMLInsumos(data, [], 'crear');
+            contenedor.innerHTML = this.generarHTMLInsumos(data, new Map(), 'crear');
+            this.vincularEventosInsumos(contenedor);
         } catch (error) {
             contenedor.innerHTML = '<p class="text-danger mb-0">Error cargando insumos.</p>';
         }
@@ -194,35 +195,67 @@ class ServiciosManager {
         try {
             const [insumosResponse, asociadosResponse] = await Promise.all([
                 fetch('/Servicios/ObtenerInsumosDisponibles'),
-                fetch(`/Servicios/ObtenerInsumosDeServicio?id=${idServicio}`)
+                fetch(`/Servicios/ObtenerInsumosDetalleDeServicio?id=${idServicio}`)
             ]);
             if (!insumosResponse.ok || !asociadosResponse.ok) throw new Error('Error HTTP');
             const insumos = await insumosResponse.json();
             const asociados = await asociadosResponse.json();
-            contenedor.innerHTML = this.generarHTMLInsumos(insumos, asociados, 'edit');
+            const mapaAsociados = new Map(asociados.map(a => [a.idTipoInsumo, a.cantidadEstimada]));
+            contenedor.innerHTML = this.generarHTMLInsumos(insumos, mapaAsociados, 'edit');
+            this.vincularEventosInsumos(contenedor);
         } catch (error) {
             contenedor.innerHTML = '<p class="text-danger mb-0">Error cargando insumos.</p>';
         }
     }
 
-    generarHTMLInsumos(insumos, insumosAsociados, prefix) {
+    generarHTMLInsumos(insumos, mapaAsociados, prefix) {
         if (!insumos || insumos.length === 0) {
             return '<p class="text-muted mb-0">No hay insumos disponibles</p>';
         }
 
+        const esMap = mapaAsociados instanceof Map;
         return insumos.map(insumo => {
-            const checked = insumosAsociados.includes(insumo.id) ? 'checked' : '';
+            const estaAsociado = esMap ? mapaAsociados.has(insumo.id) : false;
+            const cantPrev = esMap && estaAsociado ? Number(mapaAsociados.get(insumo.id)) : 0;
+            const valorInput = cantPrev > 0 ? cantPrev : 1;
+            const disabledAttr = estaAsociado ? '' : 'disabled';
             const inputId = `${prefix}-insumo-${insumo.id}`;
+            const unidad = insumo.unidadMedida ? this.escapeHtml(insumo.unidadMedida) : 'u.';
+
             return `
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox"
-                           name="insumosSeleccionados" value="${insumo.id}"
-                           id="${inputId}" ${checked}>
-                    <label class="form-check-label" for="${inputId}">
-                        ${this.escapeHtml(insumo.nombre)}
-                    </label>
+                <div class="d-flex justify-content-between align-items-center gap-2 border-bottom py-1 ins-srv-row">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input ins-srv-check" type="checkbox" id="${inputId}" ${estaAsociado ? 'checked' : ''}>
+                        <label class="form-check-label" for="${inputId}">
+                            <strong>${this.escapeHtml(insumo.nombre)}</strong>
+                            <small class="text-muted d-block">Unidad: ${unidad}</small>
+                        </label>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <label class="small text-muted mb-0" for="${inputId}-qty">Cant. est. (${unidad})</label>
+                        <input type="hidden" name="insumosConCantidad.Index" value="${insumo.id}" class="ins-srv-input" ${disabledAttr} />
+                        <input type="hidden" name="insumosConCantidad[${insumo.id}].IdTipoInsumo" value="${insumo.id}" class="ins-srv-input" ${disabledAttr} />
+                        <input type="number" id="${inputId}-qty"
+                               name="insumosConCantidad[${insumo.id}].CantidadEstimada"
+                               value="${valorInput}" min="0.001" step="0.001"
+                               class="form-control form-control-sm ins-srv-input"
+                               style="width: 96px;" ${disabledAttr} required />
+                    </div>
                 </div>`;
         }).join('');
+    }
+
+    vincularEventosInsumos(contenedor) {
+        contenedor.querySelectorAll('.ins-srv-check').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const row = chk.closest('.ins-srv-row');
+                if (!row) return;
+                const enabled = chk.checked;
+                row.querySelectorAll('.ins-srv-input').forEach(inp => {
+                    inp.disabled = !enabled;
+                });
+            });
+        });
     }
 
     async cargarEquipamientosModalCrear() {
@@ -281,7 +314,9 @@ class ServiciosManager {
                 } else {
                     const html = insumos.map(i => {
                         const marca = i.marca ? ` <small class="text-muted">(${this.escapeHtml(i.marca)})</small>` : '';
-                        const unidad = i.unidadMedida ? `<span class="badge bg-secondary rounded-pill">${this.escapeHtml(i.unidadMedida)}</span>` : '';
+                        const cant = Number(i.cantidadEstimada || 0);
+                        const textoCant = cant > 0 ? `${cant} ${this.escapeHtml(i.unidadMedida || '')}`.trim() : this.escapeHtml(i.unidadMedida || 'Sin cantidad');
+                        const unidad = textoCant ? `<span class="badge bg-secondary rounded-pill">${textoCant}</span>` : '';
                         return `<li class="list-group-item d-flex justify-content-between align-items-center py-1 px-2">
                                     <span>${this.escapeHtml(i.nombre)}${marca}</span>
                                     ${unidad}
