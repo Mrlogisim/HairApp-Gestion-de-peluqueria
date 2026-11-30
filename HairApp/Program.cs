@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using HairApp.Data;
 using HairApp.Models;
 using HairApp.Security;
 using HairApp.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -57,11 +59,14 @@ builder.Services.AddAuthorization(options =>
         policy.Requirements.Add(new PerfilPeluqueroRequirement()));
     options.AddPolicy(PoliticasTurnos.PolicyGestionTurnos, policy =>
         policy.Requirements.Add(new GestionTurnosRequirement()));
+    options.AddPolicy(PoliticasClientes.PolicyGestionClientes, policy =>
+        policy.Requirements.Add(new GestionClientesRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, GestionInventarioHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionPeluquerosHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, PerfilPeluqueroHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionTurnosHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, GestionClientesHandler>();
 
 // Agregar soporte para controladores con vistas
 builder.Services.AddControllersWithViews();
@@ -102,6 +107,42 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     // (Opcional) Redirige automáticamente si la sesión expira
     options.SlidingExpiration = true;
+
+    var previousOnValidatePrincipal = options.Events.OnValidatePrincipal;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (previousOnValidatePrincipal != null)
+            await previousOnValidatePrincipal(context);
+        else
+            await SecurityStampValidator.ValidatePrincipalAsync(context);
+
+        if (context.Principal?.Identity?.IsAuthenticated != true)
+            return;
+
+        var idClaim = context.Principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(idClaim, out var userId) || userId <= 0)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetService<ApplicationDbContext>();
+        if (db == null)
+            return;
+
+        var estado = await db.Usuarios
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.Estado)
+            .FirstOrDefaultAsync();
+
+        if (!string.Equals(estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+        }
+    };
 });
 
 

@@ -1,45 +1,111 @@
-﻿@model HairApp.Models.Cliente
+﻿@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model ClienteBajaResumenVm
 
 @{
-    ViewData["Title"] = "Delete";
+    ViewData["Title"] = "Dar de baja cliente";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var returnUrl = ViewBag.ReturnUrl as string;
 }
 
-<h1>Delete</h1>
+@section Styles {
+    <link rel="stylesheet" href="~/css/clientes.css" asp-append-version="true" />
+}
 
-<h3>Are you sure you want to delete this?</h3>
-<div>
-    <h4>Cliente</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Nombre)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Nombre)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Apellido)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Apellido)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Telefono)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Telefono)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Email)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Email)
-        </dd>
-    </dl>
-    
-    <form asp-action="Delete">
-        <input type="hidden" asp-for="Id" />
-        <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a asp-action="Index">Back to List</a>
-    </form>
+<div class="cli-page">
+    <div class="cli-crumb">
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <a href="@returnUrl">Clientes</a>
+        }
+        else
+        {
+            <a asp-action="Index">Clientes</a>
+        }
+        / <a asp-action="Details" asp-route-id="@Model.IdCliente" asp-route-returnUrl="@returnUrl">Cliente #@Model.IdCliente</a>
+        / <span>Dar de baja cliente</span>
+    </div>
+
+    <div class="cli-pagehead">
+        <div>
+            <h1 class="cli-title text-danger"><i class="bi bi-person-dash me-2"></i>Dar de baja cliente</h1>
+            <p class="cli-subtitle">Baja lógica administrativa conservando historial de turnos, servicios, ventas y promociones.</p>
+        </div>
+    </div>
+
+    <div class="cli-card">
+        <div class="cli-card-header">
+            <h2 class="cli-card-title">@Model.NombreCompleto (Cliente #@Model.IdCliente)</h2>
+            <span class="cli-badge @(Model.Estado == EstadosRegistro.Activo ? "cli-badge-activo" : "cli-badge-inactivo")">@Model.Estado</span>
+        </div>
+
+        <div class="cli-card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4"><span class="cli-caption">DNI:</span> <strong>@(Model.Dni ?? "Sin asignar")</strong></div>
+                <div class="col-md-4"><span class="cli-caption">Teléfono:</span> <strong>@(Model.Telefono ?? "Sin asignar")</strong></div>
+                <div class="col-md-4"><span class="cli-caption">Acceso:</span> <strong>@(Model.TieneCuentaWeb ? "Con cuenta web" : "Presencial sin web")</strong></div>
+            </div>
+
+            @if (Model.TurnosPendientesBloqueantes.Any())
+            {
+                <div class="cli-danger-note mb-3">
+                    <strong><i class="bi bi-shield-exclamation me-1"></i>Baja lógica bloqueada por turnos pendientes sin resolver (@Model.TurnosPendientesBloqueantes.Count):</strong>
+                    <p class="mb-2 mt-1">
+                        Los turnos pendientes no se cancelan automáticamente. Concluí, cancelá o marcá ausencia en los turnos detallados antes de dar de baja al cliente.
+                    </p>
+                    <div class="cli-blocking-list">
+                        @foreach (var tb in Model.TurnosPendientesBloqueantes)
+                        {
+                            <div class="cli-blocking-row">
+                                <div>
+                                    <div class="fw-bold">
+                                        Turno #@tb.IdTurno · @tb.Fecha.ToString("dd/MM/yyyy") (@tb.HoraInicio.ToString("HH:mm") – @tb.HoraFin.ToString("HH:mm"))
+                                        @if (tb.EstaVencidoSinResolver)
+                                        {
+                                            <span class="cli-badge cli-badge-danger ms-1">Vencido sin resolver</span>
+                                        }
+                                    </div>
+                                    <div class="cli-caption">Estado: <strong>@tb.Estado</strong> · @(string.IsNullOrWhiteSpace(tb.ResumenServicios) ? "Sin servicios" : tb.ResumenServicios)</div>
+                                </div>
+                                <a asp-controller="Turnos" asp-action="Details" asp-route-id="@tb.IdTurno" class="cli-btn cli-btn-sm">
+                                    <i class="bi bi-box-arrow-up-right"></i> Gestionar turno
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (Model.Estado != EstadosRegistro.Activo)
+            {
+                <div class="alert alert-secondary">El cliente ya se encuentra en estado <strong>Inactivo</strong>.</div>
+            }
+            else
+            {
+                <div class="cli-notice mb-3">
+                    <strong>Confirmación de baja lógica:</strong>
+                    <ul class="mb-0 mt-1 ps-3">
+                        <li>El cliente pasará a estado <strong>Inactivo</strong> y quedará bloqueado para nuevos turnos.</li>
+                        <li>Si posee cuenta web, se invalidarán sesiones activas y se impedirá el inicio de sesión.</li>
+                        <li>Se conservará todo su historial de turnos, servicios, ventas y promociones.</li>
+                    </ul>
+                </div>
+            }
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-action="Details" asp-route-id="@Model.IdCliente" asp-route-returnUrl="@returnUrl" class="cli-btn">Cancelar</a>
+                @if (Model.PuedeDarseDeBaja)
+                {
+                    <form asp-action="Delete" asp-route-id="@Model.IdCliente" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <button type="submit" class="cli-btn cli-btn-danger">
+                            <i class="bi bi-person-dash"></i> Confirmar dar de baja cliente
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
 </div>

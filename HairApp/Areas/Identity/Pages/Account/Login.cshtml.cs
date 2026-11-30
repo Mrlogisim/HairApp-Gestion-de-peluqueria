@@ -122,6 +122,7 @@ namespace HairApp.Areas.Identity.Pages.Account
 
                 Usuario usuario = null;
                 bool esPeluquero = false;
+                bool esCliente = false;
                 if (db != null && !string.IsNullOrEmpty(emailNorm))
                 {
                     usuario = await db.Usuarios
@@ -136,19 +137,29 @@ namespace HairApp.Areas.Identity.Pages.Account
                         var rolEsPeluquero = string.Equals(usuario.Rol?.Name, NombresRol.Peluquero, StringComparison.OrdinalIgnoreCase);
                         var tienePerfilPeluquero = await db.Peluqueros.AsNoTracking().AnyAsync(p => p.IdUsuario == usuario.Id);
                         esPeluquero = rolEsPeluquero || tienePerfilPeluquero;
+
+                        var rolEsCliente = string.Equals(usuario.Rol?.Name, NombresRol.Cliente, StringComparison.OrdinalIgnoreCase);
+                        var tienePerfilCliente = await db.Clientes.AsNoTracking().AnyAsync(c => c.IdUsuario == usuario.Id);
+                        esCliente = rolEsCliente || tienePerfilCliente;
                     }
                 }
 
-                if (esPeluquero && usuario != null && !string.Equals(usuario.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
+                // Bloqueo en Login para cuentas web inactivas de Peluquero o Cliente.
+                if ((esPeluquero || esCliente) &&
+                    usuario != null &&
+                    !string.IsNullOrEmpty(usuario.PasswordHash) &&
+                    !string.Equals(usuario.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
                 {
+                    var entidadBloqueada = esPeluquero ? "Peluquero" : "Cliente";
+
                     if (auditoria != null)
                     {
                         await auditoria.RegistrarAsync(
                             usuario.Id,
                             "InicioSesion",
-                            "Peluquero",
+                            entidadBloqueada,
                             ResultadosAuditoria.Error,
-                            $"Inicio de sesión bloqueado por cuenta inactiva (Usuario #{usuario.Id}).");
+                            $"Inicio de sesión bloqueado por cuenta inactiva ({entidadBloqueada}, Usuario #{usuario.Id}).");
                     }
                     ModelState.AddModelError(string.Empty, "Su cuenta se encuentra inactiva. Comuníquese con el administrador.");
                     return Page();

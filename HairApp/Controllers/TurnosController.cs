@@ -102,13 +102,14 @@ namespace HairApp.Controllers
         public async Task<IActionResult> Create(
             bool espontaneo = false,
             DateOnly? fecha = null,
-            int? idPeluquero = null)
+            int? idPeluquero = null,
+            int? idCliente = null)
         {
             var actor = await ObtenerActorAsync();
             if (actor == null)
                 return Forbid();
 
-            var vm = await _turnoService.PrepararFormularioCrearAsync(actor, espontaneo, fecha, idPeluquero);
+            var vm = await _turnoService.PrepararFormularioCrearAsync(actor, espontaneo, fecha, idPeluquero, idCliente);
             if (vm == null)
                 return Forbid();
 

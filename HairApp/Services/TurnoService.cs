@@ -2191,7 +2191,8 @@ namespace HairApp.Services
             ActorTurnoContexto actor,
             bool esEspontaneo,
             DateOnly? fechaInicial = null,
-            int? idPeluqueroInicial = null)
+            int? idPeluqueroInicial = null,
+            int? idClienteInicial = null)
         {
             var hoy = HoySalonLocal();
             var ahora = AhoraSalonLocal();
@@ -2238,6 +2239,38 @@ namespace HairApp.Services
                 Fecha = fecha,
                 HoraInicio = horaIni
             };
+
+            if (idClienteInicial.HasValue && idClienteInicial.Value > 0)
+            {
+                var cliPre = await _clienteService.ObtenerPorIdAsync(idClienteInicial.Value);
+                if (cliPre?.Usuario != null)
+                {
+                    if (string.Equals(cliPre.Usuario.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
+                    {
+                        inputCrear.IdClienteExistente = cliPre.Id;
+                        inputCrear.ClienteNombre = cliPre.Usuario.Nombre;
+                        inputCrear.ClienteApellido = cliPre.Usuario.Apellido;
+                        inputCrear.ClienteTelefono = cliPre.Usuario.Telefono;
+                        inputCrear.ClienteDni = cliPre.Usuario.Dni;
+
+                        if (!clientesIniciales.Any(c => c.IdCliente == cliPre.Id))
+                        {
+                            clientesIniciales.Insert(0, new ClienteBusquedaItemVm
+                            {
+                                IdCliente = cliPre.Id,
+                                NombreCompleto = $"{cliPre.Usuario.Nombre} {cliPre.Usuario.Apellido}".Trim(),
+                                Dni = cliPre.Usuario.Dni,
+                                Telefono = cliPre.Usuario.Telefono,
+                                TieneCuentaWeb = !string.IsNullOrEmpty(cliPre.Usuario.PasswordHash)
+                            });
+                        }
+                    }
+                    else
+                    {
+                        advertencias.Add("El cliente seleccionado se encuentra inactivo y no puede recibir nuevos turnos hasta ser reactivado.");
+                    }
+                }
+            }
 
             if (!actor.PuedeGestionarTodos && actor.IdPeluqueroPropio.HasValue)
             {

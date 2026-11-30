@@ -27,7 +27,7 @@ namespace HairApp.Services
 
     public class ServiceResult<T> : ServiceResult
     {
-        public T? Data { get; private set; }
+        public T? Data { get; protected set; }
 
         public static ServiceResult<T> Ok(T data, string message) => new()
         {

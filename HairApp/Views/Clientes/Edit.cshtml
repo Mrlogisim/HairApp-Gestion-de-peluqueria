@@ -1,49 +1,212 @@
-﻿@model HairApp.Models.Cliente
+﻿@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model ClienteEditarDto
 
 @{
-    ViewData["Title"] = "Edit";
+    ViewData["Title"] = "Editar cliente";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var meta = ViewBag.EditMeta as ClienteEditarPaginaVm ?? new ClienteEditarPaginaVm();
+    var returnUrl = ViewBag.ReturnUrl as string;
+    var esActivo = string.Equals(meta.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase);
+    var maxFecha = DateTime.Today.ToString("yyyy-MM-dd");
 }
 
-<h1>Edit</h1>
+@section Styles {
+    <link rel="stylesheet" href="~/css/clientes.css" asp-append-version="true" />
+}
 
-<h4>Cliente</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Edit">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <input type="hidden" asp-for="Id" />
-            <div class="form-group">
-                <label asp-for="Nombre" class="control-label"></label>
-                <input asp-for="Nombre" class="form-control" />
-                <span asp-validation-for="Nombre" class="text-danger"></span>
+<div class="cli-page">
+    <div class="cli-crumb">
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <a href="@returnUrl">Clientes</a>
+        }
+        else
+        {
+            <a asp-action="Index">Clientes</a>
+        }
+        / <a asp-action="Details" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl">Cliente #@Model.Id</a>
+        / <span>Editar</span>
+    </div>
+
+    <div class="cli-pagehead">
+        <div>
+            <h1 class="cli-title"><i class="bi bi-pencil-square me-2"></i>Modificar cliente</h1>
+            <p class="cli-subtitle">Actualizá los datos personales y de contacto conservando su identificador, historial y vínculos.</p>
+        </div>
+        <div class="cli-btn-row">
+            <a asp-action="Details" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl" class="cli-btn">
+                <i class="bi bi-arrow-left"></i> Volver a detalles
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="cli-notice mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong>Cliente #@Model.Id:</strong>
+            <span class="cli-badge @(esActivo ? "cli-badge-activo" : "cli-badge-inactivo") ms-1">@meta.Estado</span>
+            <span class="cli-badge @(meta.TieneCuentaWeb ? "cli-badge-info" : "cli-badge-muted") ms-1">
+                @(meta.TieneCuentaWeb ? "Con cuenta web" : "Presencial sin web")
+            </span>
+        </div>
+        <span class="cli-caption">Se conservarán intactos los turnos, ventas históricas, promociones asignadas y credenciales Identity.</span>
+    </div>
+
+    <form id="cli-edit-form" asp-action="Edit" asp-route-id="@Model.Id" method="post" class="cli-card">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+        <div class="cli-card-header">
+            <h2 class="cli-card-title"><i class="bi bi-person-gear me-2"></i>Datos editables del cliente</h2>
+            <span class="cli-caption">Paso previo: al guardar podrás revisar el resumen de cambios antes de confirmar.</span>
+        </div>
+
+        <div class="cli-card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Nombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                    <input asp-for="Nombre" id="cli-input-nombre"
+                           data-original-val="@meta.NombreOriginal"
+                           class="form-control" maxlength="100" required />
+                    <span asp-validation-for="Nombre" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Apellido" class="form-label">Apellido <span class="text-danger">*</span></label>
+                    <input asp-for="Apellido" id="cli-input-apellido"
+                           data-original-val="@meta.ApellidoOriginal"
+                           class="form-control" maxlength="100" required />
+                    <span asp-validation-for="Apellido" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Dni" class="form-label">DNI <span class="cli-caption">(único)</span></label>
+                    <input asp-for="Dni" id="cli-input-dni"
+                           data-original-val="@(meta.DniOriginal ?? "")"
+                           class="form-control" maxlength="20" />
+                    <span asp-validation-for="Dni" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Telefono" class="form-label">Teléfono</label>
+                    <input asp-for="Telefono" id="cli-input-telefono"
+                           data-excluir-id="@Model.Id"
+                           data-original-tel="@(meta.TelefonoOriginal ?? "")"
+                           data-original-val="@(meta.TelefonoOriginal ?? "")"
+                           class="form-control" maxlength="30" />
+                    <span asp-validation-for="Telefono" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="FechaNacimiento" class="form-label">Fecha de nacimiento</label>
+                    <input asp-for="FechaNacimiento" id="cli-input-fechanac"
+                           data-original-val="@(meta.FechaNacimientoOriginal?.ToString("yyyy-MM-dd") ?? "")"
+                           type="date" min="1900-01-01" max="@maxFecha" class="form-control" />
+                    <span asp-validation-for="FechaNacimiento" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-8">
+                    @if (meta.TieneCuentaWeb)
+                    {
+                        <label class="form-label">Correo electrónico de acceso web</label>
+                        <input type="text" class="form-control bg-light" value="@(meta.EmailCuentaWeb ?? "")" readonly="readonly" />
+                        <input type="hidden" asp-for="Email" id="cli-input-email" data-original-val="@(meta.EmailCuentaWeb ?? "")" />
+                        <div class="cli-caption mt-1">
+                            <i class="bi bi-lock me-1"></i>El correo de acceso de clientes con cuenta web no se modifica desde la edición administrativa en esta etapa.
+                        </div>
+                    }
+                    else
+                    {
+                        <label asp-for="Email" class="form-label">Correo electrónico de contacto</label>
+                        <input asp-for="Email" id="cli-input-email"
+                               data-original-val="@(meta.EmailOriginal ?? "")"
+                               type="email" class="form-control" maxlength="254" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    }
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="Apellido" class="control-label"></label>
-                <input asp-for="Apellido" class="form-control" />
-                <span asp-validation-for="Apellido" class="text-danger"></span>
+
+            <div id="cli-tel-coincidencia-box" class="cli-warn-box mt-3 @(meta.RequiereConfirmacionTelefono || meta.CoincidenciasTelefono.Any() ? "" : "d-none")">
+                <strong><i class="bi bi-telephone-exclamation me-1"></i>Coincidencia de número telefónico detectada:</strong>
+                <p class="mb-2 mt-1">El teléfono ingresado también pertenece a otro cliente registrado:</p>
+                <ul id="cli-tel-coincidencias-lista" class="mb-2 ps-3">
+                    @foreach (var co in meta.CoincidenciasTelefono)
+                    {
+                        <li>
+                            <strong>@co.NombreCompleto</strong> (#@co.IdCliente) · @(string.IsNullOrWhiteSpace(co.Dni) ? "Sin DNI" : $"DNI {co.Dni}") · Estado: <span class="fw-semibold">@co.Estado</span>
+                        </li>
+                    }
+                </ul>
+                <div class="form-check">
+                    <input asp-for="ConfirmarTelefonoCompartido" id="cli-confirm-tel-compartido" class="form-check-input" />
+                    <label for="cli-confirm-tel-compartido" class="form-check-label fw-semibold">
+                        Confirmo guardar este teléfono compartido.
+                    </label>
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="Telefono" class="control-label"></label>
-                <input asp-for="Telefono" class="form-control" />
-                <span asp-validation-for="Telefono" class="text-danger"></span>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a asp-action="Details" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrl" class="cli-btn">Cancelar</a>
+                <button type="button" id="cli-btn-abrir-resumen" class="cli-btn cli-btn-primary">
+                    <i class="bi bi-check2-circle"></i> Revisar y guardar cambios
+                </button>
             </div>
-            <div class="form-group">
-                <label asp-for="Email" class="control-label"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+    </form>
+</div>
+
+<!-- Modal Resumen de Cambios (UC Modificar Cliente - Paso 8 y 9) -->
+<div class="modal fade" id="modalResumenCambiosCliente" tabindex="-1" aria-labelledby="modalResumenCambiosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content cli-modal-content">
+            <div class="modal-header cli-modal-header-primary">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="modalResumenCambiosLabel">
+                        <i class="bi bi-card-checklist me-2"></i>Resumen de modificaciones
+                    </h5>
+                    <small>Verificá los cambios antes de confirmar la actualización</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="form-group">
-                <input type="submit" value="Save" class="btn btn-primary" />
+            <div class="modal-body">
+                <div id="cli-resumen-sin-cambios" class="alert alert-info d-none">
+                    No se detectaron cambios respecto a los valores actuales del cliente. Podés cancelar o confirmar igualmente.
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm cli-table">
+                        <thead>
+                            <tr>
+                                <th>Campo</th>
+                                <th>Valor actual</th>
+                                <th>Valor nuevo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cli-resumen-cambios-tbody"></tbody>
+                    </table>
+                </div>
             </div>
-        </form>
+            <div class="modal-footer">
+                <button type="button" class="cli-btn" data-bs-dismiss="modal">Seguir editando</button>
+                <button type="button" id="cli-btn-confirmar-edicion" class="btn btn-primary">
+                    <i class="bi bi-save" aria-hidden="true"></i> Confirmar modificación
+                </button>
+            </div>
+        </div>
     </div>
 </div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
-</div>
-
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/clientes.js" asp-append-version="true"></script>
 }

@@ -1,42 +1,457 @@
-﻿@model HairApp.Models.Cliente
+﻿@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model ClienteDetalleVm
 
 @{
-    ViewData["Title"] = "Details";
+    ViewData["Title"] = $"Detalles del Cliente - {Model.NombreCompleto}";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var esActivo = string.Equals(Model.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase);
+    var returnUrl = ViewBag.ReturnUrl as string;
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
 }
 
-<h1>Details</h1>
+@functions {
+    private static string ObtenerIniciales(string? nombre, string? apellido)
+    {
+        var n = string.IsNullOrWhiteSpace(nombre) ? "" : nombre.Trim()[0].ToString().ToUpperInvariant();
+        var a = string.IsNullOrWhiteSpace(apellido) ? "" : apellido.Trim()[0].ToString().ToUpperInvariant();
+        return string.IsNullOrEmpty(n + a) ? "C" : n + a;
+    }
 
-<div>
-    <h4>Cliente</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Nombre)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Nombre)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Apellido)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Apellido)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Telefono)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Telefono)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Email)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Email)
-        </dd>
-    </dl>
+    private static string ClaseEstadoTurno(string estado)
+    {
+        if (EstadosTurno.EsFinalizado(estado)) return "cli-badge-success";
+        if (string.Equals(estado, EstadosTurno.EnProceso, StringComparison.OrdinalIgnoreCase)) return "cli-badge-warning";
+        if (string.Equals(estado, EstadosTurno.Confirmado, StringComparison.OrdinalIgnoreCase)) return "cli-badge-info";
+        if (string.Equals(estado, EstadosTurno.Reservado, StringComparison.OrdinalIgnoreCase)) return "cli-badge-info";
+        if (string.Equals(estado, EstadosTurno.Cancelado, StringComparison.OrdinalIgnoreCase)) return "cli-badge-danger";
+        if (string.Equals(estado, EstadosTurno.Ausente, StringComparison.OrdinalIgnoreCase)) return "cli-badge-orange";
+        return "cli-badge-muted";
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/clientes.css" asp-append-version="true" />
+}
+
+<div class="cli-page">
+    <div class="cli-crumb">
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <a href="@returnUrl">Clientes</a>
+        }
+        else
+        {
+            <a asp-action="Index">Clientes</a>
+        }
+        / <span>Detalles / @Model.NombreCompleto</span>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="cli-pagehead">
+        <div>
+            <h1 class="cli-title">Detalles del cliente</h1>
+            <p class="cli-subtitle">Ficha integral de datos personales, historial de turnos y servicios, ventas históricas y promociones asociadas.</p>
+        </div>
+        <div class="cli-btn-row">
+            @if (!string.IsNullOrWhiteSpace(returnUrl))
+            {
+                <a href="@returnUrl" class="cli-btn">
+                    <i class="bi bi-arrow-left"></i> Volver al listado
+                </a>
+            }
+            else
+            {
+                <a asp-action="Index" class="cli-btn">
+                    <i class="bi bi-arrow-left"></i> Volver al listado
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="cli-card cli-profile-head">
+        <div class="cli-avatar">
+            @if (!string.IsNullOrWhiteSpace(Model.FotoPerfil))
+            {
+                <img src="@Model.FotoPerfil" alt="@Model.NombreCompleto" />
+            }
+            else
+            {
+                @ObtenerIniciales(Model.Nombre, Model.Apellido)
+            }
+        </div>
+        <div>
+            <h2 class="cli-profile-name">@Model.NombreCompleto</h2>
+            <p class="cli-profile-meta">
+                Cliente #@Model.IdCliente · DNI @(string.IsNullOrWhiteSpace(Model.Dni) ? "Sin asignar" : Model.Dni)
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+                <span class="cli-badge @(esActivo ? "cli-badge-activo" : "cli-badge-inactivo")">
+                    <span class="cli-dot"></span>Estado @Model.Estado
+                </span>
+                <span class="cli-badge @(Model.TieneCuentaWeb ? "cli-badge-info" : "cli-badge-muted")">
+                    <span class="cli-dot"></span>@Model.TipoAccesoEtiqueta
+                </span>
+                <span class="cli-badge @(!string.IsNullOrWhiteSpace(Model.Dni) || !string.IsNullOrWhiteSpace(Model.Telefono) ? "cli-badge-success" : "cli-badge-warning")">
+                    @Model.NivelIdentificacionEtiqueta
+                </span>
+                @if (Model.TieneBloqueoSeguridadActivo)
+                {
+                    <span class="cli-badge cli-badge-danger">
+                        <span class="cli-dot"></span>Bloqueo de seguridad Identity activo
+                    </span>
+                }
+            </div>
+        </div>
+        <div class="cli-profile-actions">
+            @if (esActivo)
+            {
+                <a asp-controller="Turnos" asp-action="Create" asp-route-idCliente="@Model.IdCliente" class="cli-btn cli-btn-primary">
+                    <i class="bi bi-calendar-plus"></i> Nuevo turno
+                </a>
+            }
+            <a asp-action="Edit" asp-route-id="@Model.IdCliente" asp-route-returnUrl="@returnUrl" class="cli-btn">
+                <i class="bi bi-pencil"></i> Editar datos
+            </a>
+            @if (esActivo)
+            {
+                <button type="button"
+                        class="cli-btn cli-btn-ghost-danger cli-btn-baja"
+                        data-id="@Model.IdCliente"
+                        data-nombre="@Model.NombreCompleto"
+                        data-return-url="@currentUrl">
+                    <i class="bi bi-person-dash"></i> Dar de baja cliente
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        class="cli-btn cli-btn-success cli-btn-reactivar"
+                        data-id="@Model.IdCliente"
+                        data-nombre="@Model.NombreCompleto"
+                        data-tiene-web="@(Model.TieneCuentaWeb ? "true" : "false")"
+                        data-return-url="@currentUrl">
+                    <i class="bi bi-person-check"></i> Reactivar cliente
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="cli-stats-detail">
+        <div class="cli-card cli-stat cli-stat-activos">
+            <small>Turnos concluidos</small>
+            <strong class="text-success">@Model.TurnosConcluidos</strong>
+        </div>
+        <div class="cli-card cli-stat">
+            <small>Turnos pendientes</small>
+            <strong style="color:#0b5ed7;">@Model.TurnosPendientes</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-web">
+            <small>Última visita concluida</small>
+            <strong style="font-size:1.05rem;">@(Model.UltimaVisitaConcluida.HasValue ? Model.UltimaVisitaConcluida.Value.ToString("dd/MM/yyyy HH:mm") : "Sin visitas")</strong>
+        </div>
+        <div class="cli-card cli-stat">
+            <small>Total ventas registradas</small>
+            <strong>$@Model.TotalVentasRegistradas.ToString("N2")</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-basicos">
+            <small>Promociones disponibles</small>
+            <strong>@Model.PromocionesDisponibles</strong>
+        </div>
+    </div>
+
+    @if (esActivo && Model.TurnosPendientesBloqueantes.Any())
+    {
+        <div class="cli-warn-box mb-3">
+            <strong><i class="bi bi-clock-history me-1"></i>Turnos pendientes sin resolver (@Model.TurnosPendientesBloqueantes.Count):</strong>
+            <span class="ms-1">Mientras existan turnos activos o pendientes vencidos sin resolver, no se podrá efectuar la baja lógica del cliente.</span>
+            <div class="mt-2 d-flex flex-wrap gap-2">
+                @foreach (var tb in Model.TurnosPendientesBloqueantes)
+                {
+                    <a asp-controller="Turnos" asp-action="Details" asp-route-id="@tb.IdTurno" class="cli-btn cli-btn-sm">
+                        Turno #@tb.IdTurno · @tb.Fecha.ToString("dd/MM/yyyy") @tb.HoraInicio.ToString("HH:mm") (@tb.Estado)
+                        @if (tb.EstaVencidoSinResolver)
+                        {
+                            <span class="badge bg-danger ms-1">Vencido</span>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="cli-detail-grid">
+        <div class="cli-card">
+            <div class="cli-card-header">
+                <h3 class="cli-card-title"><i class="bi bi-person-vcard me-2"></i>Datos personales y de contacto</h3>
+            </div>
+            <div class="cli-card-body">
+                <div class="cli-kv">
+                    <label>Nombre completo</label>
+                    <strong>@Model.NombreCompleto</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>DNI</label>
+                    <strong>@(string.IsNullOrWhiteSpace(Model.Dni) ? "Sin asignar" : Model.Dni)</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>Teléfono</label>
+                    <strong>@(string.IsNullOrWhiteSpace(Model.Telefono) ? "Sin asignar" : Model.Telefono)</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>Correo electrónico</label>
+                    <strong>@(string.IsNullOrWhiteSpace(Model.Email) ? "Sin asignar" : Model.Email)</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>Fecha de nacimiento</label>
+                    <strong>@(Model.FechaNacimiento.HasValue ? Model.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "Sin asignar")</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>Modalidad de acceso</label>
+                    <strong>@Model.TipoAccesoEtiqueta (@(Model.TieneCuentaWeb ? "Usuario web registrado" : "Sin credenciales web"))</strong>
+                </div>
+                <div class="cli-kv">
+                    <label>Nivel de identificación</label>
+                    <strong>@Model.NivelIdentificacionEtiqueta</strong>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.FotoPerfil))
+                {
+                    <div class="cli-kv">
+                        <label>Foto de perfil</label>
+                        <strong>Registrada en el perfil del usuario</strong>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="cli-card">
+            <div class="cli-card-header">
+                <h3 class="cli-card-title"><i class="bi bi-gift me-2"></i>Promociones asociadas (solo lectura)</h3>
+                <span class="cli-caption fw-semibold">@Model.PromocionesAsociadas.Count registro(s)</span>
+            </div>
+            <div class="cli-card-body">
+                @if (Model.PromocionesAsociadas.Any())
+                {
+                    foreach (var promo in Model.PromocionesAsociadas)
+                    {
+                        var descTxt = promo.TipoDescuento == TiposDescuentoPromocion.Porcentual
+                            ? $"{promo.ValorDescuento:N0}% de descuento"
+                            : $"${promo.ValorDescuento:N2} de descuento";
+
+                        <div class="cli-promo-item">
+                            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                                <div>
+                                    <div class="fw-bold">@promo.NombrePromocion</div>
+                                    <div class="cli-caption">@descTxt · Año beneficio: @promo.AnioBeneficio</div>
+                                </div>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <span class="cli-badge @(promo.EstadoAsignacion == EstadosClientePromocion.Disponible ? "cli-badge-success" : "cli-badge-muted")">
+                                        @promo.EstadoAsignacion
+                                    </span>
+                                    <span class="cli-badge @(promo.EstadoPromocion == EstadosRegistro.Activo ? "cli-badge-info" : "cli-badge-inactivo")">
+                                        Promo @promo.EstadoPromocion
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="cli-caption mt-2">
+                                Vigencia: @promo.FechaInicio.ToString("dd/MM/yyyy") al @promo.FechaFin.ToString("dd/MM/yyyy") · Asignada: @promo.FechaAsignacion.ToString("dd/MM/yyyy")
+                                @if (promo.IdTurnoAplicado.HasValue)
+                                {
+                                    <span>· <a asp-controller="Turnos" asp-action="Details" asp-route-id="@promo.IdTurnoAplicado.Value" class="fw-semibold">Turno #@promo.IdTurnoAplicado.Value</a></span>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="cli-empty py-4">
+                        <i class="bi bi-gift fs-4 d-block mb-2"></i>
+                        Este cliente no posee promociones personalizadas asignadas en <code>ClientePromocion</code>.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="cli-card">
+        <div class="cli-card-header">
+            <div>
+                <h3 class="cli-card-title"><i class="bi bi-clock-history me-2"></i>Historial de turnos, servicios y ventas</h3>
+                <span class="cli-caption">Ordenado cronológicamente del más reciente al más antiguo (@Model.TotalTurnosCliente turno(s) históricos)</span>
+            </div>
+            <form method="get" asp-action="Details" class="d-flex gap-2 align-items-center flex-wrap">
+                <input type="hidden" name="id" value="@Model.IdCliente" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="hidden" name="paginaHistorial" value="1" />
+                <select name="estadoTurno" class="form-select form-select-sm" style="width:auto;" aria-label="Filtrar historial por estado">
+                    <option value="todos" selected="@(Model.EstadoTurnoFiltro == "todos")">Todos los estados</option>
+                    <option value="activos" selected="@(Model.EstadoTurnoFiltro == "activos")">Pendientes / Activos</option>
+                    <option value="concluidos" selected="@(Model.EstadoTurnoFiltro == "concluidos")">Concluidos</option>
+                    <option value="cancelados" selected="@(Model.EstadoTurnoFiltro == "cancelados")">Cancelados</option>
+                    <option value="ausentes" selected="@(Model.EstadoTurnoFiltro == "ausentes")">Ausentes</option>
+                </select>
+                <select name="tamPaginaHistorial" class="form-select form-select-sm" style="width:auto;" aria-label="Turnos por página">
+                    <option value="5" selected="@(Model.TamPaginaHistorial == 5)">5 por pág.</option>
+                    <option value="10" selected="@(Model.TamPaginaHistorial == 10)">10 por pág.</option>
+                    <option value="20" selected="@(Model.TamPaginaHistorial == 20)">20 por pág.</option>
+                </select>
+                <button type="submit" class="cli-btn cli-btn-sm cli-btn-primary">Aplicar</button>
+            </form>
+        </div>
+
+        @if (Model.HistorialTurnos.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle cli-table">
+                    <thead>
+                        <tr>
+                            <th>Turno y fecha</th>
+                            <th>Estado y peluquero</th>
+                            <th>Servicios solicitados</th>
+                            <th>Servicios realizados</th>
+                            <th>Venta histórica</th>
+                            <th class="text-end">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var turno in Model.HistorialTurnos)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">#@turno.IdTurno · @turno.Fecha.ToString("dd/MM/yyyy")</div>
+                                    <div class="cli-caption">@turno.HoraInicio.ToString("HH:mm") – @turno.HoraFin.ToString("HH:mm") hs</div>
+                                    @if (turno.EstaVencidoSinResolver)
+                                    {
+                                        <span class="cli-badge cli-badge-danger mt-1">Pendiente vencido</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="cli-badge @ClaseEstadoTurno(turno.Estado)">
+                                        <span class="cli-dot"></span>@turno.Estado
+                                    </span>
+                                    <div class="cli-caption mt-1">
+                                        @(string.IsNullOrWhiteSpace(turno.PeluquerosResumen) ? "Sin peluquero" : turno.PeluquerosResumen)
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (turno.ServiciosSolicitados.Any())
+                                    {
+                                        foreach (var srv in turno.ServiciosSolicitados)
+                                        {
+                                            <span class="cli-pill">
+                                                @srv.NombreServicio ($@srv.PrecioAplicado.ToString("N2"))
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="cli-caption">Sin servicios registrados</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (turno.EsConcluido && turno.ServiciosRealizados.Any())
+                                    {
+                                        foreach (var real in turno.ServiciosRealizados)
+                                        {
+                                            <span class="cli-pill">
+                                                <i class="bi bi-check2-circle text-success"></i>@real.NombreServicio ($@real.PrecioAplicado.ToString("N2"))
+                                            </span>
+                                        }
+                                    }
+                                    else if (turno.EsCanceladoOAusente)
+                                    {
+                                        <span class="cli-pill cli-pill-muted">No realizados (@turno.Estado)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="cli-pill cli-pill-muted">Aún no realizado</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (turno.TieneVentaRegistrada)
+                                    {
+                                        <div class="fw-bold text-success">$@turno.MontoVentaHistorico.ToString("N2")</div>
+                                        <div class="cli-caption">
+                                            Subt: $@turno.SubtotalVenta.ToString("N2")
+                                            @if (turno.DescuentoVenta > 0)
+                                            {
+                                                <span>· Desc: -$@turno.DescuentoVenta.ToString("N2")</span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(turno.ComprobanteVenta))
+                                        {
+                                            <div class="cli-caption">Comp.: @turno.ComprobanteVenta</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="cli-caption">Sin venta registrada</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-controller="Turnos" asp-action="Details" asp-route-id="@turno.IdTurno" class="cli-btn cli-btn-sm">
+                                        <i class="bi bi-box-arrow-up-right"></i> Ver turno
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.TotalPaginasHistorial > 1)
+            {
+                <div class="cli-pager">
+                    <span class="cli-caption fw-semibold">Página @Model.PaginaHistorial de @Model.TotalPaginasHistorial (@Model.TotalTurnosFiltrados resultado(s))</span>
+                    <div class="d-flex gap-1 flex-wrap">
+                        @for (var p = 1; p <= Model.TotalPaginasHistorial; p++)
+                        {
+                            <a class="cli-btn cli-btn-sm @(p == Model.PaginaHistorial ? "cli-btn-primary" : "")"
+                               asp-action="Details"
+                               asp-route-id="@Model.IdCliente"
+                               asp-route-estadoTurno="@Model.EstadoTurnoFiltro"
+                               asp-route-paginaHistorial="@p"
+                               asp-route-tamPaginaHistorial="@Model.TamPaginaHistorial"
+                               asp-route-returnUrl="@returnUrl">@p</a>
+                        }
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="cli-empty">
+                <i class="bi bi-calendar-x fs-3 d-block mb-2"></i>
+                @if (Model.TotalTurnosCliente == 0)
+                {
+                    <span>El cliente aún no posee un historial de turnos o servicios registrados.</span>
+                }
+                else
+                {
+                    <span>No hay turnos que coincidan con el filtro de estado seleccionado.</span>
+                }
+            </div>
+        }
+    </div>
 </div>
-<div>
-    <a asp-action="Edit" asp-route-id="@Model?.Id">Edit</a> |
-    <a asp-action="Index">Back to List</a>
-</div>
+
+@await Html.PartialAsync("_ClienteModals")
+
+@section Scripts {
+    <script src="~/js/clientes.js" asp-append-version="true"></script>
+}

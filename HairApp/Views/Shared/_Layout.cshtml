@@ -63,11 +63,14 @@
                     </a>
                 </li>
             }
-            <li class="nav-item">
-                <a class="nav-link" asp-controller="Clientes" asp-action="Index">
-                    <i class="bi bi-people"></i>Clientes
-                </a>
-            </li>
+            @if (esAdmin)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(controllerActual == "Clientes" ? "active" : "")" asp-controller="Clientes" asp-action="Index">
+                        <i class="bi bi-people"></i>Clientes
+                    </a>
+                </li>
+            }
 
             <li class="nav-item">
                 <a class="nav-link @(controllerActual == "Servicios" ? "active" : "")" asp-controller="Servicios" asp-action="Index">

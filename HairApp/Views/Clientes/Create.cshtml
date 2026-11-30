@@ -1,53 +1,148 @@
-﻿@model HairApp.Models.Cliente
+﻿@using HairApp.Models.ViewModels
+@model ClienteCrearDto
 
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Nuevo cliente";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var returnUrl = ViewBag.ReturnUrl as string;
+    var coincidencias = ViewBag.CoincidenciasTelefono as List<ClienteTelefonoCoincidenciaVm> ?? new();
+    var mostrarWarnTel = (ViewBag.RequiereConfirmacionTelefono as bool?) == true || coincidencias.Count > 0;
+    var maxFecha = DateTime.Today.ToString("yyyy-MM-dd");
 }
 
-<h1>Create</h1>
+@section Styles {
+    <link rel="stylesheet" href="~/css/clientes.css" asp-append-version="true" />
+}
 
-<h4>Cliente</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4"> @* implementación del method="post" y asp-validation-summary="All" *@
-        <form asp-action="Create" method="post">
-            <div asp-validation-summary="All" class="text-danger"></div>
-            <div class="form-group">
-                <label asp-for="Nombre" class="control-label"></label>
-                <input asp-for="Nombre" class="form-control" />
-                <span asp-validation-for="Nombre" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Apellido" class="control-label"></label>
-                <input asp-for="Apellido" class="form-control" />
-                <span asp-validation-for="Apellido" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Telefono" class="control-label"></label>
-                <input asp-for="Telefono" class="form-control" />
-                <span asp-validation-for="Telefono" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="Email" class="control-label"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email" class="text-danger"></span>
-            </div>
-            <div class="form-group"> @* Implementación del label de DNI *@
-                <label asp-for="DNI" class="control-label"></label>
-                <input asp-for="DNI" class="form-control" />
-                <span asp-validation-for="DNI" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
+<div class="cli-page">
+    <div class="cli-crumb">
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <a href="@returnUrl">Clientes</a>
+        }
+        else
+        {
+            <a asp-action="Index">Clientes</a>
+        }
+        / <span>Nuevo cliente</span>
     </div>
-</div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
+    <div class="cli-pagehead">
+        <div>
+            <h1 class="cli-title"><i class="bi bi-person-plus me-2"></i>Registrar nuevo cliente</h1>
+            <p class="cli-subtitle">Alta administrativa para clientes presenciales del salón (sin cuenta web ni contraseña).</p>
+        </div>
+        <div class="cli-btn-row">
+            @if (!string.IsNullOrWhiteSpace(returnUrl))
+            {
+                <a href="@returnUrl" class="cli-btn"><i class="bi bi-arrow-left"></i> Volver</a>
+            }
+            else
+            {
+                <a asp-action="Index" class="cli-btn"><i class="bi bi-arrow-left"></i> Volver</a>
+            }
+        </div>
+    </div>
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="cli-notice mb-3">
+        <i class="bi bi-info-circle me-1"></i>
+        <strong>Modalidad presencial sin credenciales web:</strong> El cliente quedará activo para su identificación en Turnos y Ventas, pero no poseerá usuario ni acceso al portal web de autogestión.
+    </div>
+
+    <form asp-action="Create" method="post" class="cli-card">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+        <div class="cli-card-header">
+            <h2 class="cli-card-title"><i class="bi bi-person-lines-fill me-2"></i>Datos del cliente</h2>
+            <span class="cli-caption">Los campos marcados con * son obligatorios.</span>
+        </div>
+
+        <div class="cli-card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Nombre" class="form-label">Nombre <span class="text-danger">*</span></label>
+                    <input asp-for="Nombre" class="form-control" maxlength="100" required placeholder="Ej.: Lucía" />
+                    <span asp-validation-for="Nombre" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Apellido" class="form-label">Apellido <span class="text-danger">*</span></label>
+                    <input asp-for="Apellido" class="form-control" maxlength="100" required placeholder="Ej.: Fernández" />
+                    <span asp-validation-for="Apellido" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Dni" class="form-label">DNI <span class="cli-caption">(opcional, único)</span></label>
+                    <input asp-for="Dni" class="form-control" maxlength="20" placeholder="Ej.: 38456123" />
+                    <span asp-validation-for="Dni" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="Telefono" class="form-label">Teléfono <span class="cli-caption">(opcional)</span></label>
+                    <input asp-for="Telefono" id="cli-input-telefono" class="form-control" maxlength="30" placeholder="Ej.: 351 555-1234" />
+                    <span asp-validation-for="Telefono" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="FechaNacimiento" class="form-label">Fecha de nacimiento <span class="cli-caption">(opcional)</span></label>
+                    <input asp-for="FechaNacimiento" type="date" max="@maxFecha" min="1900-01-01" class="form-control" />
+                    <span asp-validation-for="FechaNacimiento" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-8">
+                    <label asp-for="Email" class="form-label">Correo electrónico de contacto <span class="cli-caption">(opcional, no habilita inicio de sesión)</span></label>
+                    <input asp-for="Email" type="email" class="form-control" maxlength="254" placeholder="Ej.: cliente@ejemplo.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div id="cli-tel-coincidencia-box" class="cli-warn-box mt-3 @(mostrarWarnTel ? "" : "d-none")">
+                <strong><i class="bi bi-telephone-exclamation me-1"></i>Coincidencia de número telefónico detectada:</strong>
+                <p class="mb-2 mt-1">Otro(s) cliente(s) ya tienen registrado este teléfono. Podés compartir el número si corresponde a un grupo familiar o corregirlo antes de guardar:</p>
+                <ul id="cli-tel-coincidencias-lista" class="mb-2 ps-3">
+                    @foreach (var co in coincidencias)
+                    {
+                        <li>
+                            <strong>@co.NombreCompleto</strong> (#@co.IdCliente) · @(string.IsNullOrWhiteSpace(co.Dni) ? "Sin DNI" : $"DNI {co.Dni}") · Estado: <span class="fw-semibold">@co.Estado</span>
+                        </li>
+                    }
+                </ul>
+                <div class="form-check">
+                    <input asp-for="ConfirmarTelefonoCompartido" id="cli-confirm-tel-compartido" class="form-check-input" />
+                    <label for="cli-confirm-tel-compartido" class="form-check-label fw-semibold">
+                        Confirmo registrar el cliente compartiendo este número telefónico.
+                    </label>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                @if (!string.IsNullOrWhiteSpace(returnUrl))
+                {
+                    <a href="@returnUrl" class="cli-btn">Cancelar</a>
+                }
+                else
+                {
+                    <a asp-action="Index" class="cli-btn">Cancelar</a>
+                }
+                <button type="submit" class="cli-btn cli-btn-primary">
+                    <i class="bi bi-check-lg"></i> Guardar cliente
+                </button>
+            </div>
+        </div>
+    </form>
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/clientes.js" asp-append-version="true"></script>
 }

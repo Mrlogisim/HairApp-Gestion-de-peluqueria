@@ -1,63 +1,260 @@
-﻿@model IEnumerable<HairApp.Models.Cliente>
+﻿@using HairApp.Models
+@using HairApp.Models.ViewModels
+@model ClienteListadoVm
 
 @{
     ViewData["Title"] = "Clientes";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var filtro = Model.Filtro ?? new ClienteFiltroDto();
+    var inicioReg = Model.TotalRegistros == 0 ? 0 : ((filtro.Pagina - 1) * filtro.TamPagina) + 1;
+    var finReg = Math.Min(filtro.Pagina * filtro.TamPagina, Model.TotalRegistros);
+    var returnUrlActual = Context.Request.Path + Context.Request.QueryString;
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="fw-bold text-primary">
-            <i class="bi bi-people-fill me-2"></i>Clientes
-        </h2>
-        <a asp-action="Create" class="btn btn-success">
-            <i class="bi bi-person-plus-fill me-1"></i>Nuevo Cliente
-        </a>
+@functions {
+    private static string ObtenerIniciales(string? nombre, string? apellido)
+    {
+        var n = string.IsNullOrWhiteSpace(nombre) ? "" : nombre.Trim()[0].ToString().ToUpperInvariant();
+        var a = string.IsNullOrWhiteSpace(apellido) ? "" : apellido.Trim()[0].ToString().ToUpperInvariant();
+        return string.IsNullOrEmpty(n + a) ? "C" : n + a;
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/clientes.css" asp-append-version="true" />
+}
+
+<div class="cli-page">
+    <div class="cli-crumb">Panel de Administración / <span>Clientes</span></div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    }
+
+    <div class="cli-pagehead">
+        <div>
+            <h1 class="cli-title"><i class="bi bi-people me-2"></i>Gestión de Clientes</h1>
+            <p class="cli-subtitle">Padrón administrativo, clientes presenciales y cuentas web, historial de servicios y bajas lógicas.</p>
+        </div>
+        <div class="cli-btn-row">
+            <a asp-action="Create" asp-route-returnUrl="@returnUrlActual" class="cli-btn cli-btn-primary">
+                <i class="bi bi-person-plus"></i> Nuevo cliente
+            </a>
+        </div>
     </div>
 
-    <!-- Buscador -->
-    <form method="get" class="mb-3">
-        <div class="input-group">
-            <input type="text" name="search" class="form-control" placeholder="Buscar cliente por nombre o teléfono..." />
-            <button type="submit" class="btn btn-outline-primary">
-                <i class="bi bi-search"></i> Buscar
+    <div class="cli-stats">
+        <div class="cli-card cli-stat">
+            <small>Total de clientes</small>
+            <strong>@Model.TotalClientes</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-activos">
+            <small>Clientes activos</small>
+            <strong class="text-success">@Model.TotalActivos</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-inactivos">
+            <small>Clientes inactivos</small>
+            <strong style="color:#495057;">@Model.TotalInactivos</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-web">
+            <small>Con cuenta web / Presenciales</small>
+            <strong>@Model.TotalConCuentaWeb / @Model.TotalPresenciales</strong>
+        </div>
+        <div class="cli-card cli-stat cli-stat-basicos">
+            <small>Sin DNI ni teléfono</small>
+            <strong style="color:#92400e;">@Model.TotalSinIdentificacion</strong>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Index" class="cli-card cli-filterbar">
+        <input type="hidden" name="Pagina" value="1" />
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label mb-1" for="cli-f-busqueda">Buscar cliente</label>
+                <input id="cli-f-busqueda" type="text" name="Busqueda" class="form-control"
+                       placeholder="Nombre, apellido, DNI, teléfono o email..."
+                       value="@filtro.Busqueda" />
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <label class="form-label mb-1" for="cli-f-estado">Estado</label>
+                <select id="cli-f-estado" name="Estado" class="form-select">
+                    <option value="todos" selected="@(filtro.Estado == "todos")">Todos</option>
+                    <option value="activos" selected="@(filtro.Estado == "activos")">Activos</option>
+                    <option value="inactivos" selected="@(filtro.Estado == "inactivos")">Inactivos</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <label class="form-label mb-1" for="cli-f-acceso">Tipo de acceso</label>
+                <select id="cli-f-acceso" name="TipoAcceso" class="form-select">
+                    <option value="todos" selected="@(filtro.TipoAcceso == "todos")">Todos</option>
+                    <option value="presencial" selected="@(filtro.TipoAcceso == "presencial")">Presencial sin web</option>
+                    <option value="web" selected="@(filtro.TipoAcceso == "web")">Con cuenta web</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-4">
+                <label class="form-label mb-1" for="cli-f-ident">Identificación</label>
+                <select id="cli-f-ident" name="NivelIdentificacion" class="form-select">
+                    <option value="todos" selected="@(filtro.NivelIdentificacion == "todos")">Todos</option>
+                    <option value="identificados" selected="@(filtro.NivelIdentificacion == "identificados")">Con DNI o teléfono</option>
+                    <option value="basicos" selected="@(filtro.NivelIdentificacion == "basicos")">Sin DNI ni teléfono</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-4">
+                <label class="form-label mb-1" for="cli-f-orden">Ordenar por</label>
+                <select id="cli-f-orden" name="Orden" class="form-select">
+                    <option value="nombre_asc" selected="@(filtro.Orden == "nombre_asc")">Alfabético (A–Z)</option>
+                    <option value="nombre_desc" selected="@(filtro.Orden == "nombre_desc")">Alfabético (Z–A)</option>
+                    <option value="ultima_visita_desc" selected="@(filtro.Orden == "ultima_visita_desc")">Última visita</option>
+                </select>
+            </div>
+            <div class="col-lg-1 col-md-4">
+                <label class="form-label mb-1" for="cli-f-tam">Filas</label>
+                <select id="cli-f-tam" name="TamPagina" class="form-select">
+                    <option value="10" selected="@(filtro.TamPagina == 10)">10</option>
+                    <option value="20" selected="@(filtro.TamPagina == 20)">20</option>
+                    <option value="50" selected="@(filtro.TamPagina == 50)">50</option>
+                </select>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-3">
+            @if (filtro.TieneFiltrosActivos)
+            {
+                <a asp-action="Index" class="cli-btn">
+                    <i class="bi bi-x-lg"></i> Limpiar filtros
+                </a>
+            }
+            <button type="submit" class="cli-btn cli-btn-primary">
+                <i class="bi bi-search"></i> Filtrar padrón
             </button>
         </div>
     </form>
 
-    <!-- Tabla de clientes -->
-    <div class="card shadow-sm">
-        <div class="card-body p-0">
-           <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0">
-                <thead class="table-primary">
+    <div class="cli-card">
+        <div class="cli-card-header">
+            <h2 class="cli-card-title"><i class="bi bi-list-ul me-2"></i>Padrón de clientes</h2>
+            <span class="cli-caption fw-semibold">
+                Mostrando @inicioReg–@Math.Min(filtro.Pagina * filtro.TamPagina, Model.TotalRegistros) de @Model.TotalRegistros resultado(s)
+            </span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle cli-table">
+                <thead>
                     <tr>
-                        <th>@Html.DisplayNameFor(model => model.Nombre)</th>
-                        <th>@Html.DisplayNameFor(model => model.Apellido)</th>
-                        <th>@Html.DisplayNameFor(model => model.Telefono)</th>
-                        <th>@Html.DisplayNameFor(model => model.Email)</th>
-                        <th class="text-center">Acciones</th>
+                        <th>Cliente</th>
+                        <th>Identificación y contacto</th>
+                        <th>Acceso y perfil</th>
+                        <th>Actividad de turnos</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model != null && Model.Any())
+                    @if (Model.Items != null && Model.Items.Any())
                     {
-                        foreach (var item in Model)
+                        foreach (var item in Model.Items)
                         {
+                            var esActivo = string.Equals(item.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase);
                             <tr>
-                                <td>@item.Nombre</td>
-                                <td>@item.Apellido</td>
-                                <td>@item.Telefono</td>
-                                <td>@item.Email</td>
-                                <td class="text-center">
-                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-warning me-1">
-                                        <i class="bi bi-pencil-square"></i> Editar
-                                    </a>
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-info me-1">
-                                        <i class="bi bi-info-circle"></i> Detalles
-                                    </a>
-                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">
-                                        <i class="bi bi-trash3"></i> Eliminar
-                                    </a>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        @if (!string.IsNullOrWhiteSpace(item.FotoPerfil))
+                                        {
+                                            <div class="cli-index-avatar">
+                                                <img src="@item.FotoPerfil" alt="@item.NombreCompleto" />
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="cli-index-avatar">@ObtenerIniciales(item.Nombre, item.Apellido)</div>
+                                        }
+                                        <div>
+                                            <div class="fw-bold">@item.NombreCompleto</div>
+                                            <div class="cli-caption">
+                                                ID #@item.IdCliente
+                                                @if (item.FechaNacimiento.HasValue)
+                                                {
+                                                    <span>· Nac. @item.FechaNacimiento.Value.ToString("dd/MM/yyyy")</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="small"><strong>DNI:</strong> @(string.IsNullOrWhiteSpace(item.Dni) ? "Sin DNI" : item.Dni)</div>
+                                    <div class="small text-muted"><i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(item.Telefono) ? "Sin teléfono" : item.Telefono)</div>
+                                    <div class="small text-muted text-break"><i class="bi bi-envelope me-1"></i>@(string.IsNullOrWhiteSpace(item.Email) ? "Sin correo" : item.Email)</div>
+                                </td>
+                                <td>
+                                    <div>
+                                        <span class="cli-badge @(item.TieneCuentaWeb ? "cli-badge-info" : "cli-badge-muted") mb-1">
+                                            <span class="cli-dot"></span>@item.TipoAccesoEtiqueta
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span class="cli-badge @(item.EsIdentificado ? "cli-badge-success" : "cli-badge-warning")">
+                                            @item.NivelIdentificacionEtiqueta
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold">@item.CantidadTurnosConcluidos turno(s) concluido(s)</div>
+                                    @if (item.CantidadTurnosPendientes > 0)
+                                    {
+                                        <div class="small text-primary fw-semibold">@item.CantidadTurnosPendientes pendiente(s)</div>
+                                    }
+                                    <div class="cli-caption">
+                                        Última visita: @(item.UltimaVisitaConcluida.HasValue ? item.UltimaVisitaConcluida.Value.ToString("dd/MM/yyyy HH:mm") : "Sin visitas concluidas")
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="cli-badge @(esActivo ? "cli-badge-activo" : "cli-badge-inactivo")">
+                                        <span class="cli-dot"></span>@item.Estado
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                        <a asp-action="Details" asp-route-id="@item.IdCliente" asp-route-returnUrl="@returnUrlActual"
+                                           class="cli-btn cli-btn-sm" title="Ver detalles e historial">
+                                            <i class="bi bi-eye"></i> Detalles
+                                        </a>
+                                        <a asp-action="Edit" asp-route-id="@item.IdCliente" asp-route-returnUrl="@returnUrlActual"
+                                           class="cli-btn cli-btn-sm" title="Editar datos del cliente">
+                                            <i class="bi bi-pencil"></i> Editar
+                                        </a>
+                                        @if (esActivo)
+                                        {
+                                            <button type="button"
+                                                    class="cli-btn cli-btn-sm cli-btn-ghost-danger cli-btn-baja"
+                                                    data-id="@item.IdCliente"
+                                                    data-nombre="@item.NombreCompleto"
+                                                    data-return-url="@returnUrlActual">
+                                                <i class="bi bi-person-dash"></i> Dar de baja
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="cli-btn cli-btn-sm cli-btn-ghost-success cli-btn-reactivar"
+                                                    data-id="@item.IdCliente"
+                                                    data-nombre="@item.NombreCompleto"
+                                                    data-tiene-web="@(item.TieneCuentaWeb ? "true" : "false")"
+                                                    data-return-url="@returnUrlActual">
+                                                <i class="bi bi-person-check"></i> Reactivar
+                                            </button>
+                                        }
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -65,15 +262,41 @@
                     else
                     {
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-4">
-                                <i class="bi bi-exclamation-circle"></i> No hay clientes registrados.
+                            <td colspan="6" class="cli-empty">
+                                <i class="bi bi-people fs-3 d-block mb-2"></i>
+                                No se encontraron clientes que coincidan con los filtros aplicados.
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
-           </div>
         </div>
+
+        @if (Model.TotalPaginas > 1)
+        {
+            <div class="cli-pager">
+                <span class="cli-caption fw-semibold">Página @filtro.Pagina de @Model.TotalPaginas</span>
+                <div class="d-flex gap-1 flex-wrap">
+                    @for (var p = 1; p <= Model.TotalPaginas; p++)
+                    {
+                        <a class="cli-btn cli-btn-sm @(p == filtro.Pagina ? "cli-btn-primary" : "")"
+                           asp-action="Index"
+                           asp-route-Busqueda="@filtro.Busqueda"
+                           asp-route-Estado="@filtro.Estado"
+                           asp-route-TipoAcceso="@filtro.TipoAcceso"
+                           asp-route-NivelIdentificacion="@filtro.NivelIdentificacion"
+                           asp-route-Orden="@filtro.Orden"
+                           asp-route-TamPagina="@filtro.TamPagina"
+                           asp-route-Pagina="@p">@p</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 
+@await Html.PartialAsync("_ClienteModals")
+
+@section Scripts {
+    <script src="~/js/clientes.js" asp-append-version="true"></script>
+}

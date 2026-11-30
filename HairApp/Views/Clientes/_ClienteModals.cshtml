@@ -1,0 +1,91 @@
+@* Modales compartidos para Dar de Baja Lógica y Reactivar Cliente *@
+
+<div class="modal fade" id="modalDarDeBajaCliente" tabindex="-1" aria-labelledby="modalDarDeBajaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content cli-modal-content">
+            <div class="modal-header cli-modal-header-danger">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="modalDarDeBajaLabel">
+                        <i class="bi bi-person-dash me-2"></i>Dar de baja cliente
+                    </h5>
+                    <small>Baja lógica con verificación previa de turnos pendientes y conservación del historial</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Cliente seleccionado: <strong id="cli-baja-nombre">Cliente</strong></p>
+
+                <div id="cli-baja-loading" class="text-center py-4">
+                    <div class="spinner-border text-danger" role="status"></div>
+                    <p class="small text-muted mt-2 mb-0">Verificando turnos pendientes del cliente...</p>
+                </div>
+
+                <div id="cli-baja-error" class="alert alert-danger d-none" role="alert"></div>
+
+                <div id="cli-baja-bloqueada" class="d-none">
+                    <div class="cli-danger-note mb-3">
+                        <strong><i class="bi bi-shield-exclamation me-1"></i>No es posible dar de baja al cliente en este momento.</strong>
+                        <p class="mb-0 mt-1">
+                            El cliente posee turnos pendientes sin resolver (incluyendo turnos vencidos aún no concluidos, cancelados ni marcados como ausentes).
+                            Los turnos no se cancelan automáticamente: resolvé primero los siguientes turnos para poder continuar.
+                        </p>
+                    </div>
+                    <div id="cli-baja-turnos-lista" class="cli-blocking-list"></div>
+                </div>
+
+                <div id="cli-baja-permitida" class="d-none">
+                    <div class="cli-notice">
+                        <strong><i class="bi bi-info-circle me-1"></i>Efectos de la baja lógica:</strong>
+                        <ul class="mb-0 mt-1 ps-3">
+                            <li>El cliente pasará a estado <strong>Inactivo</strong> y no podrá ser seleccionado en nuevos turnos.</li>
+                            <li>Si posee cuenta web, se invalidarán sus sesiones activas y se bloqueará el inicio de sesión.</li>
+                            <li>Se conservará íntegramente su historial de turnos, servicios, ventas y promociones, pudiendo reactivarse posteriormente.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="cli-btn" data-bs-dismiss="modal">Cancelar</button>
+                <form asp-controller="Clientes" asp-action="DarDeBaja" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="cli-baja-id" name="id" value="0" />
+                    <input type="hidden" id="cli-baja-returnurl" name="returnUrl" value="" />
+                    <button type="submit" id="cli-baja-confirm-btn" class="cli-btn cli-btn-danger d-none">
+                        <i class="bi bi-person-dash"></i> Confirmar baja lógica
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalReactivarCliente" tabindex="-1" aria-labelledby="modalReactivarLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content cli-modal-content">
+            <div class="modal-header cli-modal-header-success">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="modalReactivarLabel">
+                        <i class="bi bi-person-check me-2"></i>Reactivar cliente
+                    </h5>
+                    <small>Restauración administrativa a estado Activo</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">¿Confirmás reactivar al cliente <strong id="cli-react-nombre">Cliente</strong>?</p>
+                <div class="cli-notice" id="cli-react-nota-acceso"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="cli-btn" data-bs-dismiss="modal">Cancelar</button>
+                <form asp-controller="Clientes" asp-action="Reactivar" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="cli-react-id" name="id" value="0" />
+                    <input type="hidden" id="cli-react-returnurl" name="returnUrl" value="" />
+                    <button type="submit" class="cli-btn cli-btn-success">
+                        <i class="bi bi-person-check"></i> Confirmar reactivación
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

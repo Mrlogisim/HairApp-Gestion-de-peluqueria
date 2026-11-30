@@ -273,12 +273,15 @@
                                 <small>Nuevo Turno</small>
                             </a>
                         </div>
-                        <div class="col-6">
-                            <a href="@Url.Action("Index", "Clientes")" class="btn btn-outline-success w-100 h-100 py-3">
-                                <i class="fas fa-user-plus fa-2x mb-2"></i><br>
-                                <small>Ver Clientes</small>
-                            </a>
-                        </div>
+                        @if (User.IsInRole(HairApp.Services.NombresRol.Administrador))
+                        {
+                            <div class="col-6">
+                                <a href="@Url.Action("Index", "Clientes")" class="btn btn-outline-success w-100 h-100 py-3">
+                                    <i class="fas fa-user-plus fa-2x mb-2"></i><br>
+                                    <small>Ver Clientes</small>
+                                </a>
+                            </div>
+                        }
                         <div class="col-6">
                             <a href="@Url.Action("Index", "Reportes")" class="btn btn-outline-info w-100 h-100 py-3">
                                 <i class="fas fa-chart-pie fa-2x mb-2"></i><br>
