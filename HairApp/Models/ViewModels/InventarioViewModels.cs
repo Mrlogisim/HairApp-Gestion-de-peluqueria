@@ -234,4 +234,17 @@ namespace HairApp.Models.ViewModels
         public bool BajoStock { get; set; }
         public DateOnly? ProximoVencimiento { get; set; }
     }
+
+    public class StockTipoInsumoDetalleVm
+    {
+        public int IdTipoInsumo { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string? Marca { get; set; }
+        public string UnidadMedida { get; set; } = string.Empty;
+        public string EstadoTipoInsumo { get; set; } = EstadosRegistro.Activo;
+        public decimal StockVigente { get; set; }
+        public decimal StockVencido { get; set; }
+        public int EnvasesVigentes { get; set; }
+        public int EnvasesVencidos { get; set; }
+    }
 }

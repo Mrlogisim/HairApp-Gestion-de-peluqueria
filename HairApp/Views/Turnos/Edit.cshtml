@@ -26,9 +26,14 @@
     <div class="trn-pagehead">
         <div>
             <h1 class="trn-title"><i class="bi bi-pencil-square me-2"></i>Modificar Turno #@Model.IdTurnoEditar</h1>
-            <p class="trn-subtitle">Reasigná fecha, horario, servicios, peluqueros, cliente u observaciones con revalidación completa.</p>
+            <p class="trn-subtitle">Reasigná servicios, profesionales, fecha, horario, cliente o promociones con revalidación completa.</p>
         </div>
-        <a asp-action="Details" asp-route-id="@Model.IdTurnoEditar" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al detalle</a>
+        <div class="trn-btn-row align-items-center">
+            <span class="trn-badge trn-badge-reservado">
+                <span class="trn-dot"></span>Estado actual: @Model.EstadoActual
+            </span>
+            <a asp-action="Details" asp-route-id="@Model.IdTurnoEditar" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al detalle</a>
+        </div>
     </div>
 
     <partial name="_TurnoForm" model="Model" />

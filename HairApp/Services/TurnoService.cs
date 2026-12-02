@@ -484,13 +484,13 @@ namespace HairApp.Services
             return (conflictos.Count == 0, conflictos, detalleVm);
         }
 
-        private async Task<(List<TurnoInsumoRequeridoVm> Insumos, List<string> Advertencias)> ObtenerInsumosRequeridosParaServiciosAsync(
+        private async Task<(List<TurnoInsumoRequeridoVm> Insumos, List<string> Conflictos, List<string> Advertencias)> ObtenerInsumosRequeridosParaServiciosAsync(
             IReadOnlyCollection<int> idsServicios,
             DateOnly fechaReferencia)
         {
             var idsUnicos = idsServicios.Where(id => id > 0).Distinct().ToList();
             if (idsUnicos.Count == 0)
-                return (new List<TurnoInsumoRequeridoVm>(), new List<string>());
+                return (new List<TurnoInsumoRequeridoVm>(), new List<string>(), new List<string>());
 
             var recetas = await _context.ServicioInsumo
                 .AsNoTracking()
@@ -499,7 +499,7 @@ namespace HairApp.Services
                 .ToListAsync();
 
             if (recetas.Count == 0)
-                return (new List<TurnoInsumoRequeridoVm>(), new List<string>());
+                return (new List<TurnoInsumoRequeridoVm>(), new List<string>(), new List<string>());
 
             var agrupados = recetas
                 .GroupBy(si => si.Id_TipoInsumo)
@@ -512,29 +512,34 @@ namespace HairApp.Services
                 .OrderBy(x => x.Tipo?.Nombre ?? string.Empty)
                 .ToList();
 
-            var stockPorTipo = await _inventarioService.ObtenerStockDisponiblePorTiposAsync(
+            var detalleStock = await _inventarioService.ObtenerDetalleStockPorTiposAsync(
                 agrupados.Select(x => x.IdTipoInsumo).ToList(),
                 fechaReferencia);
 
             var items = new List<TurnoInsumoRequeridoVm>();
+            var conflictos = new List<string>();
             var advertencias = new List<string>();
 
             foreach (var g in agrupados)
             {
-                var stock = stockPorTipo.GetValueOrDefault(g.IdTipoInsumo, 0m);
+                detalleStock.TryGetValue(g.IdTipoInsumo, out var st);
+                var stock = st?.StockVigente ?? 0m;
+                var stockVencido = st?.StockVencido ?? 0m;
                 var sinReceta = g.CantidadRequerida <= 0m;
-                var suficiente = !sinReceta ? stock >= g.CantidadRequerida : true;
-                var nombre = g.Tipo?.Nombre ?? $"Insumo #{g.IdTipoInsumo}";
-                var unidad = g.Tipo?.UnidadMedida ?? string.Empty;
+                var tipoActivo = (g.Tipo?.EstadoTipoInsumo ?? st?.EstadoTipoInsumo ?? EstadosRegistro.Activo) == EstadosRegistro.Activo;
+                var suficiente = sinReceta || (tipoActivo && stock >= g.CantidadRequerida);
+                var nombre = g.Tipo?.Nombre ?? st?.Nombre ?? $"Insumo #{g.IdTipoInsumo}";
+                var unidad = g.Tipo?.UnidadMedida ?? st?.UnidadMedida ?? string.Empty;
 
                 items.Add(new TurnoInsumoRequeridoVm
                 {
                     IdTipoInsumo = g.IdTipoInsumo,
                     NombreTipoInsumo = nombre,
-                    Marca = g.Tipo?.Marca,
+                    Marca = g.Tipo?.Marca ?? st?.Marca,
                     UnidadMedida = unidad,
                     CantidadRequerida = g.CantidadRequerida,
                     StockDisponible = stock,
+                    StockVencido = stockVencido,
                     StockSuficiente = suficiente,
                     SinRecetaDefinida = sinReceta
                 });
@@ -543,13 +548,432 @@ namespace HairApp.Services
                 {
                     advertencias.Add($"El insumo '{nombre}' está asociado sin cantidad estimada (> 0); al finalizar no se realizará descuento ficticio.");
                 }
+                else if (!tipoActivo)
+                {
+                    var msg = $"El insumo requerido '{nombre}' se encuentra inactivo.";
+                    conflictos.Add(msg);
+                    advertencias.Add(msg);
+                }
                 else if (!suficiente)
                 {
-                    advertencias.Add($"Stock insuficiente para '{nombre}': se estiman {g.CantidadRequerida:0.###} {unidad} y hay {stock:0.###} {unidad} disponibles.");
+                    string msg;
+                    if (stock <= 0m && stockVencido > 0m)
+                    {
+                        msg = $"Los insumos requeridos están vencidos ({nombre}: {stockVencido:0.###} {unidad} vencidos excluidos).";
+                    }
+                    else if (stockVencido > 0m)
+                    {
+                        msg = $"No hay stock vigente suficiente de {nombre} (vigente: {stock:0.###} {unidad}, vencidos excluidos: {stockVencido:0.###} {unidad}; requerido: {g.CantidadRequerida:0.###} {unidad}).";
+                    }
+                    else
+                    {
+                        msg = $"No hay stock suficiente de {nombre} (disponible: {stock:0.###} {unidad}; requerido: {g.CantidadRequerida:0.###} {unidad}).";
+                    }
+                    conflictos.Add(msg);
+                    advertencias.Add(msg);
                 }
             }
 
-            return (items, advertencias);
+            return (items, conflictos, advertencias);
+        }
+
+        /// <summary>
+        /// Evalúa en solo lectura la disponibilidad integral de todos los servicios activos del catálogo:
+        /// insumos vigentes (considerando consumo acumulado de servicios ya seleccionados),
+        /// peluqueros habilitados y disponibilidad en la franja horaria, y equipamiento requerido.
+        /// Nunca modifica el inventario ni la base de datos.
+        /// </summary>
+        public async Task<CatalogoServiciosDisponibilidadVm> ConsultarDisponibilidadServiciosAsync(
+            ServicioDisponibilidadRequestDto dto,
+            ActorTurnoContexto? actor = null)
+        {
+            var hoyLocal = HoySalonLocal();
+            var fechaEval = dto.Fecha.HasValue && dto.Fecha.Value != default ? dto.Fecha.Value : hoyLocal;
+            var esFutura = fechaEval > hoyLocal;
+
+            var seleccionados = (dto.AsignacionesSeleccionadas ?? new List<AsignacionServicioPeluqueroDto>())
+                .Where(a => a.IdServicio > 0)
+                .GroupBy(a => a.IdServicio)
+                .Select(g => g.First())
+                .ToList();
+            var mapaSeleccionados = seleccionados.ToDictionary(a => a.IdServicio, a => a.IdPeluquero);
+
+            var serviciosDb = await _context.Servicios
+                .AsNoTracking()
+                .Where(s => s.Estado == EstadosRegistro.Activo)
+                .OrderBy(s => s.Nombre)
+                .ToListAsync();
+
+            if (serviciosDb.Count == 0)
+            {
+                return new CatalogoServiciosDisponibilidadVm
+                {
+                    FechaEvaluada = fechaEval,
+                    HoraInicioEvaluada = dto.HoraInicio,
+                    HorarioEvaluado = dto.HoraInicio.HasValue,
+                    EsReservaFutura = esFutura
+                };
+            }
+
+            var idsServicios = serviciosDb.Select(s => s.Id_servicio).ToList();
+            var duracionSeleccionados = serviciosDb
+                .Where(s => mapaSeleccionados.ContainsKey(s.Id_servicio))
+                .Sum(s => s.Duracion);
+
+            // Cargar recetas de insumos en lote
+            var recetas = await _context.ServicioInsumo
+                .AsNoTracking()
+                .Include(si => si.TipoInsumo)
+                .Where(si => idsServicios.Contains(si.Id_Servicio))
+                .ToListAsync();
+
+            var recetasPorServicio = recetas
+                .GroupBy(si => si.Id_Servicio)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var idsTipos = recetas.Select(r => r.Id_TipoInsumo).Distinct().ToList();
+            var stockPorTipo = await _inventarioService.ObtenerDetalleStockPorTiposAsync(idsTipos, fechaEval);
+
+            var consumoSeleccionadoPorTipo = new Dictionary<int, decimal>();
+            foreach (var r in recetas.Where(r => mapaSeleccionados.ContainsKey(r.Id_Servicio) && r.Cantidad_Estimada > 0m))
+            {
+                consumoSeleccionadoPorTipo[r.Id_TipoInsumo] =
+                    consumoSeleccionadoPorTipo.GetValueOrDefault(r.Id_TipoInsumo, 0m) + r.Cantidad_Estimada;
+            }
+
+            // Cargar equipamiento por servicio en lote
+            var relacionesEq = await _context.ServicioEquipamientos
+                .AsNoTracking()
+                .Include(se => se.Equipamiento)
+                .Where(se => idsServicios.Contains(se.IdServicio))
+                .ToListAsync();
+
+            var eqPorServicio = relacionesEq
+                .GroupBy(se => se.IdServicio)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            // Cargar peluqueros habilitados activos en lote
+            var peluquerosQuery = _context.PeluqueroServicios
+                .AsNoTracking()
+                .Where(ps => idsServicios.Contains(ps.ServicioId) &&
+                             ps.Peluquero != null &&
+                             ps.Peluquero.Usuario != null &&
+                             ps.Peluquero.Usuario.Estado == EstadosRegistro.Activo);
+
+            if (actor != null && !actor.PuedeGestionarTodos && actor.IdPeluqueroPropio.HasValue)
+            {
+                var idPelPropio = actor.IdPeluqueroPropio.Value;
+                peluquerosQuery = peluquerosQuery.Where(ps => ps.PeluqueroId == idPelPropio);
+            }
+
+            var habRows = await peluquerosQuery
+                .Select(ps => new
+                {
+                    ps.ServicioId,
+                    IdPeluquero = ps.Peluquero!.Id,
+                    IdUsuario = ps.Peluquero.IdUsuario,
+                    NombreCompleto = ps.Peluquero.Usuario!.Nombre + " " + ps.Peluquero.Usuario.Apellido,
+                    ps.Peluquero.Usuario.FotoPerfil,
+                    TieneAgendaVigente = ps.Peluquero.Agendas!.Any(a =>
+                        a.Estado == EstadosRegistro.Activo &&
+                        a.FechaDesde <= fechaEval &&
+                        (a.FechaHasta == null || a.FechaHasta >= fechaEval) &&
+                        a.HorariosSemanales!.Any())
+                })
+                .OrderBy(x => x.NombreCompleto)
+                .ToListAsync();
+
+            var habPorServicio = habRows
+                .GroupBy(x => x.ServicioId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var dispCache = new Dictionary<(int IdPel, TimeOnly Ini, TimeOnly Fin), ResultadoDisponibilidadAgendaVm>();
+            async Task<ResultadoDisponibilidadAgendaVm> EvaluarAgendaCachedAsync(int idPel, TimeOnly ini, TimeOnly fin)
+            {
+                var key = (idPel, ini, fin);
+                if (!dispCache.TryGetValue(key, out var cached))
+                {
+                    cached = await _agendaService.VerificarDisponibilidadEfectivaAsync(
+                        idPel,
+                        fechaEval,
+                        ini,
+                        fin,
+                        dto.IdTurnoExcluir);
+                    dispCache[key] = cached;
+                }
+                return cached;
+            }
+
+            TimeOnly? horaFinResumen = null;
+            if (dto.HoraInicio.HasValue && duracionSeleccionados > 0)
+            {
+                var tsFin = dto.HoraInicio.Value.ToTimeSpan().Add(TimeSpan.FromMinutes(duracionSeleccionados));
+                if (tsFin < TimeSpan.FromDays(1))
+                    horaFinResumen = dto.HoraFinManual ?? TimeOnly.FromTimeSpan(tsFin);
+            }
+            else if (dto.HoraInicio.HasValue && dto.HoraFinManual.HasValue)
+            {
+                horaFinResumen = dto.HoraFinManual;
+            }
+
+            var itemsVm = new List<ServicioDisponibilidadItemVm>(serviciosDb.Count);
+            foreach (var srv in serviciosDb)
+            {
+                var yaSeleccionado = mapaSeleccionados.TryGetValue(srv.Id_servicio, out var idPelAsignado);
+                var motivos = new List<string>();
+
+                // 1. Disponibilidad de insumos (escenarios A-E, excluyendo vencidos y considerando consumo acumulado)
+                var recetasSrv = recetasPorServicio.GetValueOrDefault(srv.Id_servicio) ?? new();
+                var requiereInsumos = recetasSrv.Count > 0;
+                var insumosOk = true;
+                var tieneVencidosRelevantes = false;
+
+                foreach (var r in recetasSrv.Where(x => x.Cantidad_Estimada > 0m))
+                {
+                    stockPorTipo.TryGetValue(r.Id_TipoInsumo, out var st);
+                    var stockVig = st?.StockVigente ?? 0m;
+                    var stockVen = st?.StockVencido ?? 0m;
+                    var nombreIns = r.TipoInsumo?.Nombre ?? st?.Nombre ?? $"insumo #{r.Id_TipoInsumo}";
+                    var unidad = r.TipoInsumo?.UnidadMedida ?? st?.UnidadMedida ?? string.Empty;
+                    var tipoActivo = (r.TipoInsumo?.EstadoTipoInsumo ?? st?.EstadoTipoInsumo ?? EstadosRegistro.Activo) == EstadosRegistro.Activo;
+
+                    if (stockVen > 0m)
+                        tieneVencidosRelevantes = true;
+
+                    var consumoBase = consumoSeleccionadoPorTipo.GetValueOrDefault(r.Id_TipoInsumo, 0m);
+                    var requeridoTotal = yaSeleccionado ? consumoBase : consumoBase + r.Cantidad_Estimada;
+
+                    if (!tipoActivo)
+                    {
+                        insumosOk = false;
+                        motivos.Add($"el insumo '{nombreIns}' se encuentra inactivo");
+                    }
+                    else if (stockVig < requeridoTotal)
+                    {
+                        insumosOk = false;
+                        if (stockVig <= 0m && stockVen > 0m)
+                        {
+                            motivos.Add($"los insumos requeridos están vencidos ({nombreIns})");
+                        }
+                        else if (stockVen > 0m)
+                        {
+                            motivos.Add($"no hay stock vigente suficiente de {nombreIns} (vigente: {stockVig:0.###} {unidad}, vencidos excluidos: {stockVen:0.###} {unidad}; requerido: {requeridoTotal:0.###} {unidad})");
+                        }
+                        else
+                        {
+                            motivos.Add($"no hay stock suficiente de {nombreIns} (disponible: {stockVig:0.###} {unidad}; requerido: {requeridoTotal:0.###} {unidad})");
+                        }
+                    }
+                }
+
+                // 2. Peluqueros habilitados y disponibilidad horaria
+                var habs = habPorServicio.GetValueOrDefault(srv.Id_servicio) ?? new();
+                var pelHabilitadosOk = habs.Count > 0;
+                bool? horarioPeluqueroOk = null;
+                var peluquerosVm = new List<PeluqueroConDisponibilidadVm>(habs.Count);
+
+                TimeOnly? finVentanaSrv = null;
+                var ventanaValida = false;
+                var excedeCierreDia = false;
+
+                if (dto.HoraInicio.HasValue)
+                {
+                    if (dto.HoraFinManual.HasValue && dto.HoraFinManual.Value > dto.HoraInicio.Value)
+                    {
+                        finVentanaSrv = dto.HoraFinManual.Value;
+                        ventanaValida = true;
+                    }
+                    else
+                    {
+                        var durVentana = yaSeleccionado
+                            ? Math.Max(srv.Duracion, duracionSeleccionados)
+                            : duracionSeleccionados + srv.Duracion;
+                        var tsFin = dto.HoraInicio.Value.ToTimeSpan().Add(TimeSpan.FromMinutes(durVentana));
+                        if (tsFin >= TimeSpan.FromDays(1))
+                        {
+                            excedeCierreDia = true;
+                        }
+                        else
+                        {
+                            finVentanaSrv = TimeOnly.FromTimeSpan(tsFin);
+                            ventanaValida = finVentanaSrv.Value > dto.HoraInicio.Value;
+                        }
+                    }
+                }
+
+                if (!pelHabilitadosOk)
+                {
+                    motivos.Add("no tiene peluqueros habilitados");
+                }
+                else
+                {
+                    foreach (var p in habs)
+                    {
+                        bool dispPel = p.TieneAgendaVigente;
+                        string? motivoPel = p.TieneAgendaVigente ? null : "Sin agenda laboral vigente en la fecha.";
+
+                        if (dto.HoraInicio.HasValue)
+                        {
+                            if (excedeCierreDia || !ventanaValida || !finVentanaSrv.HasValue)
+                            {
+                                dispPel = false;
+                                motivoPel = $"La duración supera las 23:59 del día desde las {dto.HoraInicio.Value:HH:mm}.";
+                            }
+                            else
+                            {
+                                var eval = await EvaluarAgendaCachedAsync(p.IdPeluquero, dto.HoraInicio.Value, finVentanaSrv.Value);
+                                dispPel = eval.EstaDisponible;
+                                motivoPel = eval.MotivoNoDisponible;
+                            }
+                        }
+
+                        peluquerosVm.Add(new PeluqueroConDisponibilidadVm
+                        {
+                            IdPeluquero = p.IdPeluquero,
+                            IdUsuario = p.IdUsuario,
+                            NombreCompleto = p.NombreCompleto.Trim(),
+                            FotoPerfil = p.FotoPerfil,
+                            TieneAgendaVigente = p.TieneAgendaVigente,
+                            DisponibleEnHorario = dispPel,
+                            MotivoNoDisponible = motivoPel
+                        });
+                    }
+
+                    if (dto.HoraInicio.HasValue)
+                    {
+                        if (excedeCierreDia)
+                        {
+                            horarioPeluqueroOk = false;
+                            motivos.Add($"la duración supera el cierre del día desde las {dto.HoraInicio.Value:HH:mm}");
+                        }
+                        else if (peluquerosVm.All(p => !p.DisponibleEnHorario))
+                        {
+                            horarioPeluqueroOk = false;
+                            motivos.Add("no hay peluqueros disponibles en el horario seleccionado");
+                        }
+                        else if (yaSeleccionado && idPelAsignado > 0)
+                        {
+                            var elegido = peluquerosVm.FirstOrDefault(p => p.IdPeluquero == idPelAsignado);
+                            if (elegido == null || !elegido.DisponibleEnHorario)
+                            {
+                                horarioPeluqueroOk = false;
+                                motivos.Add(elegido?.MotivoNoDisponible ?? "el peluquero asignado no está disponible en el horario seleccionado");
+                            }
+                            else
+                            {
+                                horarioPeluqueroOk = true;
+                            }
+                        }
+                        else
+                        {
+                            horarioPeluqueroOk = true;
+                        }
+                    }
+                }
+
+                // 3. Equipamiento estático y simultáneo
+                var eqOk = true;
+                var eqsSrv = eqPorServicio.GetValueOrDefault(srv.Id_servicio) ?? new();
+                if (eqsSrv.Count > 0)
+                {
+                    foreach (var se in eqsSrv)
+                    {
+                        if (se.Equipamiento == null || se.Equipamiento.Estado != EstadosEquipamiento.Activo || se.Equipamiento.Cantidad < se.CantidadRequerida)
+                        {
+                            eqOk = false;
+                            motivos.Add("no hay equipamiento disponible para realizarlo");
+                            break;
+                        }
+                    }
+
+                    if (eqOk && dto.HoraInicio.HasValue && ventanaValida && finVentanaSrv.HasValue && peluquerosVm.Count > 0)
+                    {
+                        var pelCandidato = yaSeleccionado && idPelAsignado > 0
+                            ? idPelAsignado
+                            : (peluquerosVm.FirstOrDefault(p => p.DisponibleEnHorario)?.IdPeluquero ?? peluquerosVm[0].IdPeluquero);
+
+                        var candAsignaciones = seleccionados
+                            .Where(a => a.IdServicio != srv.Id_servicio && a.IdPeluquero > 0)
+                            .ToList();
+                        if (pelCandidato > 0)
+                        {
+                            candAsignaciones.Add(new AsignacionServicioPeluqueroDto
+                            {
+                                IdServicio = srv.Id_servicio,
+                                IdPeluquero = pelCandidato
+                            });
+                        }
+
+                        var (eqVentanaOk, eqConflictos, _) = await ValidarDisponibilidadEquipamientoAsync(
+                            fechaEval,
+                            dto.HoraInicio.Value,
+                            finVentanaSrv.Value,
+                            candAsignaciones,
+                            dto.IdTurnoExcluir);
+
+                        if (!eqVentanaOk)
+                        {
+                            eqOk = false;
+                            motivos.Add($"no hay equipamiento disponible para realizarlo ({string.Join("; ", eqConflictos)})");
+                        }
+                    }
+                }
+
+                var motivosDist = motivos.Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().ToList();
+                string estadoDisp;
+                string etiquetaDisp;
+                string msgIndisp = string.Empty;
+
+                if (motivosDist.Count > 0)
+                {
+                    estadoDisp = EstadosDisponibilidadServicio.NoDisponible;
+                    etiquetaDisp = "No disponible";
+                    msgIndisp = $"El servicio no está disponible: {string.Join("; ", motivosDist)}.";
+                }
+                else if (!dto.HoraInicio.HasValue)
+                {
+                    estadoDisp = EstadosDisponibilidadServicio.ConsultarHorario;
+                    etiquetaDisp = "Consultar horario";
+                }
+                else
+                {
+                    estadoDisp = EstadosDisponibilidadServicio.Disponible;
+                    etiquetaDisp = "Disponible";
+                }
+
+                itemsVm.Add(new ServicioDisponibilidadItemVm
+                {
+                    IdServicio = srv.Id_servicio,
+                    Nombre = srv.Nombre,
+                    Precio = srv.Precio,
+                    Duracion = srv.Duracion,
+                    Descripcion = srv.Descripcion,
+                    EstadoDisponibilidad = estadoDisp,
+                    EtiquetaDisponibilidad = etiquetaDisp,
+                    MotivosIndisponibilidad = motivosDist,
+                    MensajeIndisponibilidad = msgIndisp,
+                    InsumosOk = insumosOk,
+                    PeluquerosHabilitadosOk = pelHabilitadosOk,
+                    HorarioPeluqueroOk = horarioPeluqueroOk,
+                    EquipamientoOk = eqOk,
+                    CantidadPeluquerosHabilitados = peluquerosVm.Count,
+                    CantidadPeluquerosDisponibles = peluquerosVm.Count(p => p.DisponibleEnHorario),
+                    Peluqueros = peluquerosVm,
+                    RequiereInsumos = requiereInsumos,
+                    TieneLotesVencidosRelevantes = tieneVencidosRelevantes,
+                    EsEstimacionFuturaInsumos = requiereInsumos && esFutura
+                });
+            }
+
+            return new CatalogoServiciosDisponibilidadVm
+            {
+                FechaEvaluada = fechaEval,
+                HoraInicioEvaluada = dto.HoraInicio,
+                HoraFinEvaluada = horaFinResumen,
+                HorarioEvaluado = dto.HoraInicio.HasValue,
+                EsReservaFutura = esFutura,
+                Servicios = itemsVm
+            };
         }
 
         // ------------------------------------------------------------------
@@ -689,8 +1113,11 @@ namespace HairApp.Services
             TurnoSimulacionRequestDto dto,
             ActorTurnoContexto actor)
         {
+            var hoyLocal = HoySalonLocal();
             var resultado = new TurnoSimulacionResultadoVm();
-            var fecha = dto.Fecha == default ? HoySalonLocal() : dto.Fecha;
+            var fecha = dto.Fecha == default ? hoyLocal : dto.Fecha;
+            resultado.EsReservaFutura = fecha > hoyLocal;
+
             var asignaciones = (dto.Asignaciones ?? new List<AsignacionServicioPeluqueroDto>())
                 .Where(a => a.IdServicio > 0)
                 .ToList();
@@ -726,30 +1153,84 @@ namespace HairApp.Services
                 fecha,
                 idsServicios,
                 dto.IdClienteExistente);
+
+            // Diferenciar promociones personalizadas (ClientePromocion) de generales cuando no hay cliente identificado
+            var idsAplicablesEval = promosEval.PromocionesAplicables.Select(p => p.IdPromocion).ToList();
+            var personalizadasIds = idsAplicablesEval.Count == 0
+                ? new HashSet<int>()
+                : (await _context.ClientePromociones
+                    .AsNoTracking()
+                    .Where(cp => idsAplicablesEval.Contains(cp.IdPromocion))
+                    .Select(cp => cp.IdPromocion)
+                    .Distinct()
+                    .ToListAsync()).ToHashSet();
+
+            var aplicablesReales = new List<ResultadoEvaluacionPromocionVm>();
+            foreach (var pEval in promosEval.PromocionesAplicables)
+            {
+                if (!personalizadasIds.Contains(pEval.IdPromocion))
+                {
+                    aplicablesReales.Add(pEval);
+                    continue;
+                }
+
+                if (!dto.IdClienteExistente.HasValue || dto.IdClienteExistente.Value <= 0)
+                {
+                    resultado.PromocionesPendientesCliente.Add(new PromocionPendienteClienteVm
+                    {
+                        IdPromocion = pEval.IdPromocion,
+                        NombrePromocion = pEval.NombrePromocion,
+                        TipoDescuento = pEval.TipoDescuento,
+                        ValorDescuento = pEval.ValorDescuento,
+                        ImporteDescuentoEstimado = pEval.ImporteDescuento,
+                        Motivo = "Promoción personalizada: seleccioná o identificá al cliente para verificar su disponibilidad."
+                    });
+                }
+                else if (pEval.IdClientePromocionDisponible.HasValue)
+                {
+                    aplicablesReales.Add(pEval);
+                }
+                else
+                {
+                    pEval.MotivosRechazo.Add("El cliente seleccionado no posee esta promoción disponible en ClientePromocion.");
+                    promosEval.PromocionesNoAplicables.Add(pEval);
+                }
+            }
+            promosEval.PromocionesAplicables = aplicablesReales;
             resultado.EvaluacionPromociones = promosEval;
 
             if (dto.IdPromocionSeleccionada.HasValue && dto.IdPromocionSeleccionada.Value > 0)
             {
                 var elegida = promosEval.PromocionesAplicables
-                    .FirstOrDefault(p => p.IdPromocion == dto.IdPromocionSeleccionada.Value)
-                    ?? await _promocionService.EvaluarPromocionAsync(
-                        dto.IdPromocionSeleccionada.Value,
-                        fecha,
-                        idsServicios,
-                        dto.IdClienteExistente,
-                        requiereAsignacionCliente: false);
+                    .FirstOrDefault(p => p.IdPromocion == dto.IdPromocionSeleccionada.Value);
 
-                resultado.PromocionSeleccionadaEvaluada = elegida;
                 if (elegida != null && elegida.EsAplicable)
                 {
+                    resultado.PromocionSeleccionadaEvaluada = elegida;
                     resultado.Descuento = elegida.ImporteDescuento;
                     resultado.TotalEstimado = elegida.ImporteFinal;
                 }
                 else
                 {
+                    var pendienteCli = resultado.PromocionesPendientesCliente
+                        .FirstOrDefault(p => p.IdPromocion == dto.IdPromocionSeleccionada.Value);
+
+                    var evalInd = await _promocionService.EvaluarPromocionAsync(
+                        dto.IdPromocionSeleccionada.Value,
+                        fecha,
+                        idsServicios,
+                        dto.IdClienteExistente,
+                        requiereAsignacionCliente: personalizadasIds.Contains(dto.IdPromocionSeleccionada.Value));
+
+                    resultado.PromocionSeleccionadaEvaluada = evalInd;
                     resultado.Descuento = 0m;
                     resultado.TotalEstimado = resultado.Subtotal;
-                    var motivo = elegida?.MotivosRechazo.FirstOrDefault() ?? "La promoción seleccionada no cumple las condiciones para este turno.";
+                    resultado.PromocionSeleccionadaInvalidada = true;
+
+                    var motivo = pendienteCli?.Motivo
+                        ?? evalInd?.MotivosRechazo.FirstOrDefault()
+                        ?? "La promoción seleccionada dejó de ser elegible para la configuración actual.";
+                    resultado.MotivoPromocionInvalidada = motivo;
                     resultado.MensajesDisponibilidad.Add(motivo);
                 }
             }
@@ -759,8 +1240,10 @@ namespace HairApp.Services
                 resultado.TotalEstimado = resultado.Subtotal;
             }
 
-            var (insumos, advInsumos) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, fecha);
+            var (insumos, confInsumos, advInsumos) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, fecha);
             resultado.InsumosRequeridos = insumos;
+            resultado.ConflictosInsumos = confInsumos;
+            resultado.StockInsumosSuficiente = confInsumos.Count == 0;
             resultado.AdvertenciasInsumos = advInsumos;
 
             if (dto.HoraInicio.HasValue)
@@ -1032,6 +1515,16 @@ namespace HairApp.Services
                     return ServiceResult<Turno>.Fail(eqConflictos.First());
                 }
 
+                if (dto.EsAtencionEspontanea)
+                {
+                    var (_, confInsumos, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, dto.Fecha);
+                    if (confInsumos.Count > 0)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResult<Turno>.Fail(confInsumos.First());
+                    }
+                }
+
                 var cliRes = await _clienteService.IdentificarOCrearClienteEnTransaccionAsync(
                     dto.IdClienteExistente,
                     dto.ClienteNombre,
@@ -1052,12 +1545,16 @@ namespace HairApp.Services
                 ClientePromocion? clientePromoAReservar = null;
                 if (dto.IdPromocionSeleccionada.HasValue && dto.IdPromocionSeleccionada.Value > 0)
                 {
+                    var esPromoPersonalizada = await _context.ClientePromociones
+                        .AsNoTracking()
+                        .AnyAsync(cp => cp.IdPromocion == dto.IdPromocionSeleccionada.Value);
+
                     promoEval = await _promocionService.EvaluarPromocionAsync(
                         dto.IdPromocionSeleccionada.Value,
                         dto.Fecha,
                         idsServicios,
                         cliente.Id,
-                        requiereAsignacionCliente: false);
+                        requiereAsignacionCliente: esPromoPersonalizada);
 
                     if (promoEval == null || !promoEval.EsAplicable)
                     {
@@ -1290,12 +1787,16 @@ namespace HairApp.Services
                         await _context.SaveChangesAsync();
                     }
 
+                    var esPromoPersonalizadaEdit = await _context.ClientePromociones
+                        .AsNoTracking()
+                        .AnyAsync(cp => cp.IdPromocion == dto.IdPromocionSeleccionada.Value);
+
                     nuevaEval = await _promocionService.EvaluarPromocionAsync(
                         dto.IdPromocionSeleccionada.Value,
                         dto.Fecha,
                         idsServiciosNuevos,
                         cliRes.Data.Id,
-                        requiereAsignacionCliente: false);
+                        requiereAsignacionCliente: esPromoPersonalizadaEdit);
 
                     if (nuevaEval == null || !nuevaEval.EsAplicable)
                     {
@@ -2110,7 +2611,7 @@ namespace HairApp.Services
                 IdPeluquero = d.IdPeluquero
             }).ToList();
 
-            var (insumos, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, turno.Fecha);
+            var (insumos, _, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, turno.Fecha);
             var (_, _, equipamientos) = await ValidarDisponibilidadEquipamientoAsync(
                 turno.Fecha,
                 turno.Hora_Inicio,
@@ -2297,14 +2798,25 @@ namespace HairApp.Services
                 }
             }
 
+            var catalogoInicial = await ConsultarDisponibilidadServiciosAsync(new ServicioDisponibilidadRequestDto
+            {
+                Fecha = inputCrear.Fecha,
+                HoraInicio = esEspontaneo ? inputCrear.HoraInicio : null,
+                HoraFinManual = inputCrear.HoraFinManual,
+                EsAtencionEspontanea = esEspontaneo,
+                AsignacionesSeleccionadas = inputCrear.Asignaciones
+            }, actor);
+
             return new TurnoFormularioPaginaVm
             {
                 EsEdicion = false,
                 EsAtencionEspontanea = esEspontaneo,
+                TieneHoraInicioDefinida = esEspontaneo,
                 InputCrear = inputCrear,
                 ServiciosActivos = servicios,
                 PeluquerosActivos = peluqueros,
                 ClientesIniciales = clientesIniciales,
+                CatalogoInicial = catalogoInicial,
                 Actor = actor,
                 Advertencias = advertencias
             };
@@ -2384,16 +2896,27 @@ namespace HairApp.Services
                 Asignaciones = asignaciones
             }, actor);
 
+            var catalogoInicial = await ConsultarDisponibilidadServiciosAsync(new ServicioDisponibilidadRequestDto
+            {
+                Fecha = inputEditar.Fecha,
+                HoraInicio = inputEditar.HoraInicio,
+                HoraFinManual = inputEditar.HoraFinManual,
+                IdTurnoExcluir = detalle.Turno.IdTurno,
+                AsignacionesSeleccionadas = asignaciones
+            }, actor);
+
             return new TurnoFormularioPaginaVm
             {
                 EsEdicion = true,
                 EsAtencionEspontanea = false,
+                TieneHoraInicioDefinida = true,
                 IdTurnoEditar = detalle.Turno.IdTurno,
                 EstadoActual = detalle.Turno.Estado,
                 InputEditar = inputEditar,
                 ServiciosActivos = servicios,
                 PeluquerosActivos = peluqueros,
                 ClientesIniciales = await BuscarClientesAsync(null, 15),
+                CatalogoInicial = catalogoInicial,
                 SimulacionInicial = sim,
                 Actor = actor
             };

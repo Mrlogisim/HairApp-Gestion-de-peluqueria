@@ -136,6 +136,15 @@ namespace HairApp.Controllers
                     return Forbid();
 
                 vm.InputCrear = dto;
+                vm.TieneHoraInicioDefinida = dto.HoraInicio != default;
+                vm.CatalogoInicial = await _turnoService.ConsultarDisponibilidadServiciosAsync(new ServicioDisponibilidadRequestDto
+                {
+                    Fecha = dto.Fecha,
+                    HoraInicio = dto.HoraInicio != default ? dto.HoraInicio : null,
+                    HoraFinManual = dto.HoraFinManual,
+                    EsAtencionEspontanea = dto.EsAtencionEspontanea,
+                    AsignacionesSeleccionadas = dto.Asignaciones
+                }, actor);
                 vm.SimulacionInicial = await _turnoService.SimularReservaAsync(new TurnoSimulacionRequestDto
                 {
                     EsAtencionEspontanea = dto.EsAtencionEspontanea,
@@ -217,6 +226,15 @@ namespace HairApp.Controllers
                     return RedirectToAction(nameof(Index));
 
                 vm.InputEditar = dto;
+                vm.TieneHoraInicioDefinida = dto.HoraInicio != default;
+                vm.CatalogoInicial = await _turnoService.ConsultarDisponibilidadServiciosAsync(new ServicioDisponibilidadRequestDto
+                {
+                    Fecha = dto.Fecha,
+                    HoraInicio = dto.HoraInicio != default ? dto.HoraInicio : null,
+                    HoraFinManual = dto.HoraFinManual,
+                    IdTurnoExcluir = id,
+                    AsignacionesSeleccionadas = dto.Asignaciones
+                }, actor);
                 vm.SimulacionInicial = await _turnoService.SimularReservaAsync(new TurnoSimulacionRequestDto
                 {
                     IdTurnoExcluir = id,
@@ -418,6 +436,18 @@ namespace HairApp.Controllers
 
             var sim = await _turnoService.SimularReservaAsync(dto ?? new TurnoSimulacionRequestDto(), actor);
             return Json(sim);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConsultarDisponibilidadServicios([FromBody] ServicioDisponibilidadRequestDto dto)
+        {
+            var actor = await ObtenerActorAsync();
+            if (actor == null)
+                return Forbid();
+
+            var cat = await _turnoService.ConsultarDisponibilidadServiciosAsync(dto ?? new ServicioDisponibilidadRequestDto(), actor);
+            return Json(cat);
         }
     }
 }

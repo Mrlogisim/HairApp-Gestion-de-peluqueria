@@ -156,8 +156,73 @@ namespace HairApp.Models.ViewModels
         public string UnidadMedida { get; set; } = string.Empty;
         public decimal CantidadRequerida { get; set; }
         public decimal StockDisponible { get; set; }
+        public decimal StockVencido { get; set; }
         public bool StockSuficiente { get; set; }
         public bool SinRecetaDefinida { get; set; }
+    }
+
+    public static class EstadosDisponibilidadServicio
+    {
+        public const string Disponible = "Disponible";
+        public const string NoDisponible = "NoDisponible";
+        public const string ConsultarHorario = "ConsultarHorario";
+    }
+
+    public class ServicioDisponibilidadRequestDto
+    {
+        public DateOnly? Fecha { get; set; }
+        public TimeOnly? HoraInicio { get; set; }
+        public TimeOnly? HoraFinManual { get; set; }
+        public int? IdTurnoExcluir { get; set; }
+        public bool EsAtencionEspontanea { get; set; }
+        public List<AsignacionServicioPeluqueroDto> AsignacionesSeleccionadas { get; set; } = new();
+    }
+
+    public class ServicioDisponibilidadItemVm
+    {
+        public int IdServicio { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public decimal Precio { get; set; }
+        public int Duracion { get; set; }
+        public string Descripcion { get; set; } = string.Empty;
+
+        public string EstadoDisponibilidad { get; set; } = EstadosDisponibilidadServicio.ConsultarHorario;
+        public string EtiquetaDisponibilidad { get; set; } = "Consultar horario";
+        public List<string> MotivosIndisponibilidad { get; set; } = new();
+        public string MensajeIndisponibilidad { get; set; } = string.Empty;
+
+        public bool InsumosOk { get; set; } = true;
+        public bool PeluquerosHabilitadosOk { get; set; } = true;
+        public bool? HorarioPeluqueroOk { get; set; }
+        public bool EquipamientoOk { get; set; } = true;
+
+        public int CantidadPeluquerosHabilitados { get; set; }
+        public int CantidadPeluquerosDisponibles { get; set; }
+        public List<PeluqueroConDisponibilidadVm> Peluqueros { get; set; } = new();
+
+        public bool RequiereInsumos { get; set; }
+        public bool TieneLotesVencidosRelevantes { get; set; }
+        public bool EsEstimacionFuturaInsumos { get; set; }
+    }
+
+    public class CatalogoServiciosDisponibilidadVm
+    {
+        public DateOnly FechaEvaluada { get; set; }
+        public TimeOnly? HoraInicioEvaluada { get; set; }
+        public TimeOnly? HoraFinEvaluada { get; set; }
+        public bool HorarioEvaluado { get; set; }
+        public bool EsReservaFutura { get; set; }
+        public List<ServicioDisponibilidadItemVm> Servicios { get; set; } = new();
+    }
+
+    public class PromocionPendienteClienteVm
+    {
+        public int IdPromocion { get; set; }
+        public string NombrePromocion { get; set; } = string.Empty;
+        public string TipoDescuento { get; set; } = string.Empty;
+        public decimal ValorDescuento { get; set; }
+        public decimal ImporteDescuentoEstimado { get; set; }
+        public string Motivo { get; set; } = string.Empty;
     }
 
     public class TurnoEquipamientoRequeridoVm
@@ -183,8 +248,14 @@ namespace HairApp.Models.ViewModels
         public decimal TotalEstimado { get; set; }
         public ResultadoPromocionesAplicablesVm? EvaluacionPromociones { get; set; }
         public ResultadoEvaluacionPromocionVm? PromocionSeleccionadaEvaluada { get; set; }
+        public bool StockInsumosSuficiente { get; set; } = true;
+        public bool EsReservaFutura { get; set; }
+        public bool PromocionSeleccionadaInvalidada { get; set; }
+        public string? MotivoPromocionInvalidada { get; set; }
+        public List<PromocionPendienteClienteVm> PromocionesPendientesCliente { get; set; } = new();
         public List<string> MensajesDisponibilidad { get; set; } = new();
         public List<string> ConflictosEquipamiento { get; set; } = new();
+        public List<string> ConflictosInsumos { get; set; } = new();
         public List<string> AdvertenciasInsumos { get; set; } = new();
         public List<TurnoInsumoRequeridoVm> InsumosRequeridos { get; set; } = new();
         public List<TurnoEquipamientoRequeridoVm> EquipamientosRequeridos { get; set; } = new();
@@ -344,6 +415,7 @@ namespace HairApp.Models.ViewModels
     {
         public bool EsEdicion { get; set; }
         public bool EsAtencionEspontanea { get; set; }
+        public bool TieneHoraInicioDefinida { get; set; }
         public int IdTurnoEditar { get; set; }
         public string? EstadoActual { get; set; }
         public TurnoCrearDto InputCrear { get; set; } = new();
@@ -351,6 +423,7 @@ namespace HairApp.Models.ViewModels
         public List<ServicioSelectorItemVm> ServiciosActivos { get; set; } = new();
         public List<PeluqueroDisponibleResumenVm> PeluquerosActivos { get; set; } = new();
         public List<ClienteBusquedaItemVm> ClientesIniciales { get; set; } = new();
+        public CatalogoServiciosDisponibilidadVm? CatalogoInicial { get; set; }
         public TurnoSimulacionResultadoVm? SimulacionInicial { get; set; }
         public ActorTurnoContexto Actor { get; set; } = new();
         public List<string> Advertencias { get; set; } = new();

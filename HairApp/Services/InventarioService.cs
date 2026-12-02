@@ -1106,6 +1106,69 @@ namespace HairApp.Services
         }
 
         /// <summary>
+        /// Consulta en solo lectura las existencias activas (Cerrado/Abierto) por tipo de insumo,
+        /// separando stock vigente respecto de <paramref name="fechaOperacion"/> de envases vencidos.
+        /// </summary>
+        public async Task<Dictionary<int, StockTipoInsumoDetalleVm>> ObtenerDetalleStockPorTiposAsync(
+            IReadOnlyCollection<int> idsTiposInsumo,
+            DateOnly fechaOperacion)
+        {
+            var idsUnicos = idsTiposInsumo.Where(id => id > 0).Distinct().ToList();
+            if (idsUnicos.Count == 0)
+                return new Dictionary<int, StockTipoInsumoDetalleVm>();
+
+            var tipos = await _context.TiposInsumo
+                .AsNoTracking()
+                .Where(t => idsUnicos.Contains(t.IdTipoInsumo))
+                .ToListAsync();
+
+            var resultado = tipos.ToDictionary(
+                t => t.IdTipoInsumo,
+                t => new StockTipoInsumoDetalleVm
+                {
+                    IdTipoInsumo = t.IdTipoInsumo,
+                    Nombre = t.Nombre,
+                    Marca = t.Marca,
+                    UnidadMedida = t.UnidadMedida,
+                    EstadoTipoInsumo = t.EstadoTipoInsumo
+                });
+
+            var envasesActivos = await _context.Insumos
+                .AsNoTracking()
+                .Where(i => i.Lote != null &&
+                            idsUnicos.Contains(i.Lote.IdTipoInsumo) &&
+                            (i.Estado == EstadosInsumo.Abierto || i.Estado == EstadosInsumo.Cerrado) &&
+                            i.CantidadRestante > 0m)
+                .Select(i => new
+                {
+                    i.Lote!.IdTipoInsumo,
+                    i.CantidadRestante,
+                    i.Lote.FechaVencimiento
+                })
+                .ToListAsync();
+
+            foreach (var env in envasesActivos)
+            {
+                if (!resultado.TryGetValue(env.IdTipoInsumo, out var det))
+                    continue;
+
+                var vencido = env.FechaVencimiento.HasValue && env.FechaVencimiento.Value < fechaOperacion;
+                if (vencido)
+                {
+                    det.StockVencido += env.CantidadRestante;
+                    det.EnvasesVencidos++;
+                }
+                else
+                {
+                    det.StockVigente += env.CantidadRestante;
+                    det.EnvasesVigentes++;
+                }
+            }
+
+            return resultado;
+        }
+
+        /// <summary>
         /// Consume una cantidad de un TipoInsumo priorizando envases abiertos y próximos a vencer (FEFO/FIFO).
         /// Debe invocarse dentro de una transacción activa; persiste los movimientos en el DbContext sin confirmar la transacción.
         /// </summary>

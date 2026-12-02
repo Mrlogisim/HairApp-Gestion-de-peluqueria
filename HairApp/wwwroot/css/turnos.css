@@ -539,6 +539,275 @@
 .trn-modal-header-primary { background: #0b5ed7; color: #ffffff; }
 .trn-modal-header-danger { background: #c82333; color: #ffffff; }
 
+/* Barra compacta de modalidad */
+.trn-mode-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    background: #ffffff;
+    border: 1px solid var(--trn-line);
+    border-radius: 12px;
+    padding: 0.6rem 0.95rem;
+    box-shadow: var(--trn-shadow);
+}
+
+.trn-mode-label {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--trn-muted);
+    margin-right: 0.25rem;
+}
+
+.trn-mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    border: 1px solid #94a3b8;
+    background: #f8fafc;
+    color: #1e293b;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.trn-mode-pill:hover {
+    background: #e7f1ff;
+    border-color: #0b5ed7;
+    color: #084298;
+}
+
+.trn-mode-pill.is-active {
+    background: #0b5ed7;
+    border-color: #0a58ca;
+    color: #ffffff;
+}
+
+.trn-mode-pill.is-active.is-spontaneous {
+    background: #fef3c7;
+    border-color: #d97706;
+    color: #78350f;
+}
+
+.trn-caption {
+    font-size: 0.8rem;
+    color: var(--trn-muted);
+}
+
+/* Catálogo de servicios con filtros y scrollbar interno */
+.trn-catalog-toolbar {
+    background: #f8fafc;
+    border: 1px solid #d8e1eb;
+    border-radius: 10px;
+    padding: 0.75rem 0.85rem;
+}
+
+.trn-srv-table-scroll {
+    max-height: clamp(230px, 42vh, 340px);
+    overflow-y: auto;
+    overflow-x: auto;
+    border: 1px solid var(--trn-line);
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.trn-srv-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.74rem;
+}
+
+.trn-srv-table tbody td {
+    padding: 0.62rem 0.75rem;
+    font-size: 0.84rem;
+}
+
+.trn-srv-table tbody tr.is-selected td {
+    background: #eef5ff;
+}
+
+.trn-link-prof {
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    color: #084298;
+    border-radius: 8px;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.trn-link-prof:hover {
+    background: #dbeafe;
+    border-color: #0b5ed7;
+}
+
+.trn-link-prof.is-none {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+/* Estados visuales de disponibilidad (color + icono + texto) */
+.trn-badge-disp-ok { background: #d1fae5; color: #065f46; border-color: #10b981; }
+.trn-badge-disp-no { background: #fee2e2; color: #991b1b; border-color: #f87171; }
+.trn-badge-disp-wait { background: #fef3c7; color: #78350f; border-color: #f59e0b; }
+.trn-badge-disp-check { background: #dbeafe; color: #084298; border-color: #60a5fa; }
+
+.trn-btn-indisp {
+    background: #fff1f2;
+    border-color: #f1aeb5;
+    color: #991b1b;
+}
+
+.trn-btn-indisp:hover {
+    background: #fee2e2;
+    border-color: #dc3545;
+    color: #7f1d1d;
+}
+
+.trn-empty-filter {
+    padding: 1rem;
+    text-align: center;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 9px;
+    color: var(--trn-muted);
+    font-size: 0.85rem;
+    margin-top: 0.6rem;
+}
+
+/* Subsección de servicios seleccionados */
+.trn-selected-box {
+    border-top: 1px solid #d8e1eb;
+    padding-top: 0.9rem;
+}
+
+.trn-subtitle-section {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #082f68;
+}
+
+.trn-empty-selected {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 9px;
+    padding: 0.85rem 1rem;
+    font-size: 0.84rem;
+    color: var(--trn-muted);
+}
+
+.trn-sel-row {
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #0b5ed7;
+    border-radius: 10px;
+    padding: 0.72rem 0.85rem;
+    background: #f8fbff;
+    margin-bottom: 0.55rem;
+}
+
+.trn-sel-row:last-child {
+    margin-bottom: 0;
+}
+
+.trn-sel-row.has-conflict {
+    border-color: #fca5a5;
+    border-left-color: #dc3545;
+    background: #fff5f5;
+}
+
+/* Selector segmentado Cliente existente vs Nuevo presencial */
+.trn-segmented {
+    display: inline-flex;
+    background: #ffffff;
+    border: 1px solid #94a3b8;
+    border-radius: 9px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.trn-seg-btn {
+    border: 0;
+    background: transparent;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.3rem 0.65rem;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.trn-seg-btn.is-active {
+    background: #0b5ed7;
+    color: #ffffff;
+}
+
+/* Aviso dinámico de promoción */
+.trn-promo-banner {
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    border-left: 4px solid #157347;
+    border-radius: 10px;
+    padding: 0.78rem 1rem;
+    color: #064e3b;
+    font-size: 0.86rem;
+}
+
+.trn-promo-banner.is-pending {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    border-left-color: #0b5ed7;
+    color: #0f2952;
+}
+
+.trn-promo-banner.is-invalid {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    border-left-color: #d97706;
+    color: #78350f;
+}
+
+/* Resumen lateral */
+.trn-resumen-servicios {
+    border-bottom: 1px solid #d8e1eb;
+    padding-bottom: 0.55rem;
+}
+
+.trn-resumen-srv-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: 0.82rem;
+    padding: 0.25rem 0;
+}
+
+.trn-prof-modal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.trn-prof-modal-row:last-child {
+    border-bottom: 0;
+}
+
 @media (max-width: 992px) {
     .trn-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));

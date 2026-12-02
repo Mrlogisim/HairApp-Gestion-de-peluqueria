@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = Model.EsAtencionEspontanea ? "Atención Espontánea - Turnos" : "Reservar Turno";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var idCliQuery = Model.InputCrear.IdClienteExistente;
 }
 
 @section Styles {
@@ -23,7 +24,7 @@
         </div>
     }
 
-    <div class="trn-pagehead">
+    <div class="trn-pagehead trn-pagehead-reserva">
         <div>
             <h1 class="trn-title">
                 <i class="bi @(Model.EsAtencionEspontanea ? "bi-lightning-charge" : "bi-calendar-plus") me-2"></i>
@@ -32,10 +33,28 @@
             <p class="trn-subtitle">
                 @(Model.EsAtencionEspontanea
                     ? "Ingreso inmediato para cliente presente en el salón; el turno iniciará en estado 'En proceso'."
-                    : "Programá una reserva validando agenda laboral, excepciones, superposiciones, equipamiento y promociones.")
+                    : "Consultá servicios, profesionales, recursos y horarios disponibles antes de confirmar la reserva.")
             </p>
         </div>
-        <a asp-action="Index" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al listado</a>
+        <div class="trn-btn-row align-items-center">
+            <a asp-action="Index" class="trn-btn"><i class="bi bi-arrow-left"></i> Volver al listado</a>
+        </div>
+    </div>
+
+    <div class="trn-mode-bar mb-3" role="group" aria-label="Modalidad de atención">
+        <span class="trn-mode-label"><i class="bi bi-sliders me-1"></i>Modalidad:</span>
+        <a asp-action="Create"
+           asp-route-espontaneo="false"
+           asp-route-idCliente="@idCliQuery"
+           class="trn-mode-pill @(!Model.EsAtencionEspontanea ? "is-active" : "")">
+            <i class="bi bi-calendar-check"></i> Reserva anticipada
+        </a>
+        <a asp-action="Create"
+           asp-route-espontaneo="true"
+           asp-route-idCliente="@idCliQuery"
+           class="trn-mode-pill @(Model.EsAtencionEspontanea ? "is-active is-spontaneous" : "")">
+            <i class="bi bi-lightning-charge"></i> Atención espontánea
+        </a>
     </div>
 
     <partial name="_TurnoForm" model="Model" />
