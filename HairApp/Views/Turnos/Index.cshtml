@@ -231,18 +231,18 @@
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
                                         <a asp-action="Details" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm" title="Ver detalles">
-                                            <i class="bi bi-eye"></i> Detalle
+                                            <i class="bi bi-eye"></i> 
                                         </a>
                                         @if (item.PuedeModificar)
                                         {
                                             <a asp-action="Edit" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm" title="Modificar turno">
-                                                <i class="bi bi-pencil"></i> Modificar
+                                                <i class="bi bi-pencil"></i> 
                                             </a>
                                         }
                                         @if (item.PuedeRegistrar)
                                         {
                                             <a asp-action="Registrar" asp-route-id="@item.IdTurno" class="trn-btn trn-btn-sm trn-btn-success" title="Registrar finalización">
-                                                <i class="bi bi-check2-circle"></i> Registrar
+                                                <i class="bi bi-check2-circle"></i> 
                                             </a>
                                         }
                                         @if (item.PuedeCancelar)
@@ -253,7 +253,9 @@
                                                     data-bs-target="#modalCancelarTurno"
                                                     data-turno-id="@item.IdTurno"
                                                     data-turno-resumen="Turno #@item.IdTurno · @item.ClienteNombreCompleto (@item.Fecha.ToString("dd/MM/yyyy") @item.HoraInicio.ToString("HH:mm"))">
-                                                <i class="bi bi-x-circle"></i> Cancelar
+                                                    <a title="Cancelar turno">
+                                                        <i class="bi bi-x-circle"></i> 
+                                                    </a>
                                             </button>
                                         }
                                     </div>
