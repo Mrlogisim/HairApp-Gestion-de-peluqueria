@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using HairApp.Data;
 using HairApp.Models;
 using HairApp.Models.ViewModels;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace HairApp.Services
@@ -66,6 +67,8 @@ namespace HairApp.Services
         private readonly ApplicationDbContext _context;
         private readonly RolService _rolService;
         private readonly AuditoriaService _auditoriaService;
+        private readonly CuentaClienteAuditoriaService _cuentaAuditoriaService;
+        private readonly UserManager<Usuario>? _userManager;
 
         private static readonly TimeZoneInfo SalonTimeZone = ResolverZonaHorariaSalon();
 
@@ -96,11 +99,15 @@ namespace HairApp.Services
         public ClienteService(
             ApplicationDbContext context,
             RolService rolService,
-            AuditoriaService? auditoriaService = null)
+            AuditoriaService? auditoriaService = null,
+            CuentaClienteAuditoriaService? cuentaAuditoriaService = null,
+            UserManager<Usuario>? userManager = null)
         {
             _context = context;
             _rolService = rolService;
             _auditoriaService = auditoriaService ?? new AuditoriaService(context);
+            _cuentaAuditoriaService = cuentaAuditoriaService ?? new CuentaClienteAuditoriaService(context, _auditoriaService);
+            _userManager = userManager;
         }
 
         private static string NormalizarTexto(string? texto) =>
@@ -940,6 +947,19 @@ namespace HairApp.Services
                     ResultadosAuditoria.Exito,
                     $"Alta administrativa del cliente #{nuevoCliente.Id} ({nombre} {apellido}). Acceso: Presencial sin credenciales web.");
 
+                _cuentaAuditoriaService.AgregarEventoSinGuardar(
+                    idUsuarioAdmin,
+                    AccionesAuditoriaCuenta.AltaClientePresencial,
+                    new EventoCicloVidaCuentaPayload
+                    {
+                        IdUsuarioAfectado = nuevoUsuario.Id,
+                        IdClienteAfectado = nuevoCliente.Id,
+                        EstadoAnterior = null,
+                        EstadoNuevo = EstadosRegistro.Activo,
+                        Motivo = "Alta administrativa de cliente presencial sin credenciales web",
+                        Origen = "Administracion"
+                    });
+
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
 
@@ -1216,6 +1236,19 @@ namespace HairApp.Services
                     ResultadosAuditoria.Exito,
                     $"Baja lógica administrativa del cliente #{cliente.Id} ({nombreCompleto}). Estado actualizado a Inactivo.");
 
+                _cuentaAuditoriaService.AgregarEventoSinGuardar(
+                    idUsuarioAdmin,
+                    AccionesAuditoriaCuenta.BajaClienteAdministrativa,
+                    new EventoCicloVidaCuentaPayload
+                    {
+                        IdUsuarioAfectado = u.Id,
+                        IdClienteAfectado = cliente.Id,
+                        EstadoAnterior = EstadosRegistro.Activo,
+                        EstadoNuevo = EstadosRegistro.Inactivo,
+                        Motivo = "Baja lógica administrativa de cliente",
+                        Origen = "Administracion"
+                    });
+
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
 
@@ -1293,6 +1326,19 @@ namespace HairApp.Services
                     "Cliente",
                     ResultadosAuditoria.Exito,
                     $"Reactivación administrativa del cliente #{cliente.Id} ({nombreCompleto}). Estado actualizado a Activo.");
+
+                _cuentaAuditoriaService.AgregarEventoSinGuardar(
+                    idUsuarioAdmin,
+                    AccionesAuditoriaCuenta.ReactivacionClienteAdministrativa,
+                    new EventoCicloVidaCuentaPayload
+                    {
+                        IdUsuarioAfectado = u.Id,
+                        IdClienteAfectado = cliente.Id,
+                        EstadoAnterior = EstadosRegistro.Inactivo,
+                        EstadoNuevo = EstadosRegistro.Activo,
+                        Motivo = "Reactivación administrativa de cliente",
+                        Origen = "Administracion"
+                    });
 
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -1625,6 +1671,138 @@ namespace HairApp.Services
         public async Task<bool> ExisteAsync(int id)
         {
             return await _context.Clientes.AnyAsync(e => e.Id == id);
+        }
+
+        // ------------------------------------------------------------------
+        // Vinculación verificada administrativamente de cliente presencial a cuenta web (RN-AC-05)
+        // ------------------------------------------------------------------
+        public async Task<ClienteOperacionResult<Cliente>> VincularCuentaWebAClientePresencialAsync(
+            int idCliente,
+            string email,
+            string password,
+            int idUsuarioAdmin,
+            bool marcarCorreoConfirmado = true)
+        {
+            if (idCliente <= 0)
+                return ClienteOperacionResult<Cliente>.Fail("El identificador del cliente no es válido.");
+
+            if (_userManager == null)
+                return ClienteOperacionResult<Cliente>.Fail("UserManager no está disponible para vincular credenciales Identity.");
+
+            var emailNorm = NormalizarEmail(email);
+            if (string.IsNullOrEmpty(emailNorm) || !new EmailAddressAttribute().IsValid(emailNorm))
+                return ClienteOperacionResult<Cliente>.Fail("Ingresá un correo electrónico válido.", nameof(email));
+
+            if (string.IsNullOrEmpty(password))
+                return ClienteOperacionResult<Cliente>.Fail("Ingresá una contraseña inicial válida.", nameof(password));
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await AdquirirLockClienteEnTransaccionAsync(idCliente);
+
+                var cliente = await _context.Clientes
+                    .Include(c => c.Usuario)
+                        .ThenInclude(u => u!.Rol)
+                    .FirstOrDefaultAsync(c => c.Id == idCliente);
+
+                if (cliente?.Usuario == null)
+                {
+                    await tx.RollbackAsync();
+                    return ClienteOperacionResult<Cliente>.Fail("El cliente seleccionado no existe.");
+                }
+
+                var u = cliente.Usuario;
+                if (!string.Equals(u.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync();
+                    return ClienteOperacionResult<Cliente>.Fail("No se puede vincular una cuenta web a un cliente inactivo.");
+                }
+
+                if (TieneCredencialesWeb(u))
+                {
+                    await tx.RollbackAsync();
+                    return ClienteOperacionResult<Cliente>.Fail("El cliente ya posee credenciales web vinculadas.");
+                }
+
+                var rolNombre = u.Rol?.Name;
+                if (!string.IsNullOrEmpty(rolNombre) && !string.Equals(rolNombre, NombresRol.Cliente, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync();
+                    return ClienteOperacionResult<Cliente>.Fail("No está permitido vincular perfiles que pertenezcan a otro rol.");
+                }
+
+                var emailUpper = emailNorm.ToUpperInvariant();
+                var emailEnUso = await _context.Usuarios
+                    .AsNoTracking()
+                    .AnyAsync(x => x.Id != u.Id && (x.NormalizedEmail == emailUpper || x.NormalizedUserName == emailUpper));
+                if (emailEnUso)
+                {
+                    await tx.RollbackAsync();
+                    return ClienteOperacionResult<Cliente>.Fail("El correo electrónico ya se encuentra asociado a otro usuario.");
+                }
+
+                var rolCliente = await _rolService.ObtenerOCrearAsync(NombresRol.Cliente, "Clientes del salón");
+                u.IdRol = rolCliente.Id;
+                u.Email = emailNorm;
+                u.NormalizedEmail = emailUpper;
+                u.UserName = emailNorm;
+                u.NormalizedUserName = emailUpper;
+                u.EmailConfirmed = marcarCorreoConfirmado;
+                u.LockoutEnabled = true;
+                u.LockoutEnd = null;
+                u.SecurityStamp = Guid.NewGuid().ToString();
+                u.ConcurrencyStamp = Guid.NewGuid().ToString();
+
+                foreach (var validator in _userManager.PasswordValidators)
+                {
+                    var pVal = await validator.ValidateAsync(_userManager, u, password);
+                    if (!pVal.Succeeded)
+                    {
+                        await tx.RollbackAsync();
+                        return ClienteOperacionResult<Cliente>.Fail(string.Join(" ", pVal.Errors.Select(e => e.Description)));
+                    }
+                }
+
+                u.PasswordHash = _userManager.PasswordHasher.HashPassword(u, password);
+
+                var yaTieneIdentityRol = await _context.UserRoles
+                    .AnyAsync(ur => ur.UserId == u.Id && ur.RoleId == rolCliente.Id);
+                if (!yaTieneIdentityRol)
+                {
+                    _context.UserRoles.Add(new IdentityUserRole<int>
+                    {
+                        UserId = u.Id,
+                        RoleId = rolCliente.Id
+                    });
+                }
+
+                _cuentaAuditoriaService.AgregarEventoSinGuardar(
+                    idUsuarioAdmin,
+                    AccionesAuditoriaCuenta.VinculacionClientePresencial,
+                    new EventoCicloVidaCuentaPayload
+                    {
+                        IdUsuarioAfectado = u.Id,
+                        IdClienteAfectado = cliente.Id,
+                        EstadoAnterior = u.Estado,
+                        EstadoNuevo = u.Estado,
+                        Motivo = "Vinculación administrativa verificada de perfil presencial a cuenta web",
+                        Origen = "Administracion"
+                    });
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ClienteOperacionResult<Cliente>.Ok(
+                    cliente,
+                    $"Cuenta web vinculada correctamente al cliente #{cliente.Id} preservando su historial.");
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                return ClienteOperacionResult<Cliente>.Fail("No se pudo vincular la cuenta web al cliente presencial.");
+            }
         }
     }
 }

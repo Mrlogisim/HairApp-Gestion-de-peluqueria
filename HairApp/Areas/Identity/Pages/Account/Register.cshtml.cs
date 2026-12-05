@@ -6,198 +6,128 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Threading;
 using System.Threading.Tasks;
 using HairApp.Models;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Logging;
 
 namespace HairApp.Areas.Identity.Pages.Account
 {
     public class RegisterModel : PageModel
     {
         private readonly SignInManager<Usuario> _signInManager;
-        private readonly UserManager<Usuario> _userManager;
-        private readonly IUserStore<Usuario> _userStore;
-        private readonly IUserEmailStore<Usuario> _emailStore;
-        private readonly ILogger<RegisterModel> _logger;
-        private readonly IEmailSender _emailSender;
-        private readonly RolService _rolService;
+        private readonly AutogestionCuentaService _cuentaService;
 
         public RegisterModel(
-            UserManager<Usuario> userManager,
-            IUserStore<Usuario> userStore,
             SignInManager<Usuario> signInManager,
-            ILogger<RegisterModel> logger,
-            IEmailSender emailSender,
-            RolService rolService)
+            AutogestionCuentaService cuentaService)
         {
-            _userManager = userManager;
-            _userStore = userStore;
-            _emailStore = GetEmailStore();
             _signInManager = signInManager;
-            _logger = logger;
-            _emailSender = emailSender;
-            _rolService = rolService;
+            _cuentaService = cuentaService;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [BindProperty]
         public InputModel Input { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         public string ReturnUrl { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         public IList<AuthenticationScheme> ExternalLogins { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
+        public bool RegistroPublicoHabilitado => true;
+
         public class InputModel
         {
-            // Usuario.nombre / Usuario.apellido son obligatorios en el modelo oficial 2026
-            [Required]
-            [StringLength(100)]
+            [Required(ErrorMessage = "Ingresá tu nombre.")]
+            [StringLength(100, ErrorMessage = "El nombre no puede superar los 100 caracteres.")]
             [Display(Name = "Nombre")]
             public string Nombre { get; set; }
 
-            [Required]
-            [StringLength(100)]
+            [Required(ErrorMessage = "Ingresá tu apellido.")]
+            [StringLength(100, ErrorMessage = "El apellido no puede superar los 100 caracteres.")]
             [Display(Name = "Apellido")]
             public string Apellido { get; set; }
 
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
-            [Required]
-            [EmailAddress]
-            [Display(Name = "Email")]
+            [Required(ErrorMessage = "Ingresá tu DNI.")]
+            [StringLength(20, MinimumLength = 6, ErrorMessage = "El DNI debe tener entre 6 y 20 caracteres.")]
+            [Display(Name = "DNI")]
+            public string Dni { get; set; }
+
+            [Required(ErrorMessage = "Ingresá tu teléfono.")]
+            [StringLength(30, MinimumLength = 6, ErrorMessage = "El teléfono debe tener entre 6 y 30 caracteres.")]
+            [Display(Name = "Teléfono")]
+            public string Telefono { get; set; }
+
+            [Required(ErrorMessage = "Ingresá tu fecha de nacimiento.")]
+            [DataType(DataType.Date)]
+            [Display(Name = "Fecha de nacimiento")]
+            public DateOnly FechaNacimiento { get; set; } = new DateOnly(1995, 1, 1);
+
+            [Required(ErrorMessage = "Ingresá tu correo electrónico.")]
+            [EmailAddress(ErrorMessage = "Ingresá un correo electrónico válido.")]
+            [Display(Name = "Correo electrónico")]
             public string Email { get; set; }
 
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
-            [Required]
-            [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+            [Required(ErrorMessage = "Ingresá una contraseña.")]
+            [StringLength(100, ErrorMessage = "La contraseña debe tener al menos {2} caracteres.", MinimumLength = 6)]
             [DataType(DataType.Password)]
-            [Display(Name = "Password")]
+            [Display(Name = "Contraseña")]
             public string Password { get; set; }
 
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
+            [Required(ErrorMessage = "Confirmá tu contraseña.")]
             [DataType(DataType.Password)]
-            [Display(Name = "Confirm password")]
-            [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+            [Display(Name = "Confirmar contraseña")]
+            [Compare("Password", ErrorMessage = "Las contraseñas no coinciden.")]
             public string ConfirmPassword { get; set; }
         }
 
-
         public async Task OnGetAsync(string returnUrl = null)
         {
-            ReturnUrl = returnUrl;
+            var raiz = Url.Content("~/");
+            ReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : raiz;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
         }
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
-            returnUrl ??= Url.Content("~/");
+            var raiz = Url.Content("~/");
+            ReturnUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : raiz;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
-            if (ModelState.IsValid)
-            {
-                var user = CreateUser();
 
-                // Usuario.id_rol es obligatorio: las cuentas autogestionadas se registran con el rol "Cliente"
-                var rol = await _rolService.ObtenerOCrearAsync(NombresRol.Cliente, "Clientes del salón");
-                user.Nombre = Input.Nombre;
-                user.Apellido = Input.Apellido;
-                user.IdRol = rol.Id;
-                user.Estado = EstadosRegistro.Activo;
+            if (!ModelState.IsValid)
+                return Page();
 
-                await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
-                await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
-                var result = await _userManager.CreateAsync(user, Input.Password);
-
-                if (result.Succeeded)
+            var res = await _cuentaService.RegistrarClienteWebAsync(
+                new RegistroClienteDto
                 {
-                    _logger.LogInformation("User created a new account with password.");
+                    Nombre = Input.Nombre,
+                    Apellido = Input.Apellido,
+                    Dni = Input.Dni,
+                    Telefono = Input.Telefono,
+                    FechaNacimiento = Input.FechaNacimiento,
+                    Email = Input.Email,
+                    Password = Input.Password,
+                    ConfirmPassword = Input.ConfirmPassword
+                },
+                (userId, encodedToken) => Url.Page(
+                    "/Account/ConfirmEmail",
+                    pageHandler: null,
+                    values: new { area = "Identity", userId, code = encodedToken, returnUrl = ReturnUrl },
+                    protocol: Request.Scheme) ?? string.Empty);
 
-                    var userId = await _userManager.GetUserIdAsync(user);
-                    var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-                    code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                    var callbackUrl = Url.Page(
-                        "/Account/ConfirmEmail",
-                        pageHandler: null,
-                        values: new { area = "Identity", userId = userId, code = code, returnUrl = returnUrl },
-                        protocol: Request.Scheme);
-
-                    await _emailSender.SendEmailAsync(Input.Email, "Confirm your email",
-                        $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
-
-                    if (_userManager.Options.SignIn.RequireConfirmedAccount)
-                    {
-                        return RedirectToPage("RegisterConfirmation", new { email = Input.Email, returnUrl = returnUrl });
-                    }
-                    else
-                    {
-                        await _signInManager.SignInAsync(user, isPersistent: false);
-                        return LocalRedirect(returnUrl);
-                    }
-                }
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-            }
-
-            // If we got this far, something failed, redisplay form
-            return Page();
-        }
-
-        private Usuario CreateUser()
-        {
-            try
+            if (!res.Succeeded)
             {
-                return Activator.CreateInstance<Usuario>();
+                var key = string.IsNullOrWhiteSpace(res.CampoError) ? string.Empty : $"Input.{res.CampoError}";
+                ModelState.AddModelError(key, res.Message);
+                return Page();
             }
-            catch
-            {
-                throw new InvalidOperationException($"Can't create an instance of '{nameof(Usuario)}'. " +
-                    $"Ensure that '{nameof(Usuario)}' is not an abstract class and has a parameterless constructor, or alternatively " +
-                    $"override the register page in /Areas/Identity/Pages/Account/Register.cshtml");
-            }
-        }
 
-        private IUserEmailStore<Usuario> GetEmailStore()
-        {
-            if (!_userManager.SupportsUserEmail)
-            {
-                throw new NotSupportedException("The default UI requires a user store with email support.");
-            }
-            return (IUserEmailStore<Usuario>)_userStore;
+            TempData["RegistroCorreoEnviado"] = res.CorreoConfirmacionEnviado;
+            TempData["RegistroSmtpConfigurado"] = res.SmtpConfigurado;
+            TempData["RegistroMensaje"] = res.Message;
+            return RedirectToPage("./RegisterConfirmation", new { email = res.EmailNormalizado, returnUrl = ReturnUrl });
         }
     }
 }

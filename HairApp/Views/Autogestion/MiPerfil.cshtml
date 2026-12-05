@@ -1,0 +1,93 @@
+@model HairApp.Models.ViewModels.AutogestionPerfilVm
+@using HairApp.Services
+@{
+    ViewData["Title"] = "Mi Perfil";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+    var c = Model.Cliente;
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="cli-card">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-person-vcard me-2 text-primary"></i>Datos personales</h2>
+                <a asp-action="EditarPerfil" class="btn btn-sm cli-btn cli-btn-primary">
+                    <i class="bi bi-pencil-square"></i> Editar datos
+                </a>
+            </div>
+
+            <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                @if (!string.IsNullOrWhiteSpace(c.FotoPerfil))
+                {
+                    <img src="@c.FotoPerfil" alt="@c.NombreCompleto" class="rounded-circle object-fit-cover" style="width:72px;height:72px;" />
+                }
+                else
+                {
+                    <span class="cli-avatar" style="width:72px;height:72px;font-size:1.35rem;">@c.Iniciales</span>
+                }
+                <div>
+                    <h3 class="h5 fw-bold mb-1">@c.NombreCompleto</h3>
+                    <div class="text-muted">@c.Email</div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="small text-muted">DNI</div>
+                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(c.Dni) ? "No informado" : c.Dni)</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Teléfono</div>
+                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(c.Telefono) ? "No informado" : c.Telefono)</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Fecha de nacimiento</div>
+                    <div class="fw-semibold">@(c.FechaNacimiento.HasValue ? c.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "No informada")</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="small text-muted">Correo electrónico verificado</div>
+                    <div class="fw-semibold">@c.Email</div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <section class="cli-card">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title">Actividad de cuenta</h2>
+            </div>
+
+            <ul class="list-unstyled mb-3">
+                <li class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Turnos registrados</span>
+                    <strong>@Model.CantidadTurnosTotales</strong>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Atenciones concluidas</span>
+                    <strong>@Model.CantidadTurnosConcluidos</strong>
+                </li>
+                <li class="d-flex justify-content-between py-2 border-bottom">
+                    <span class="text-muted">Cliente desde</span>
+                    <strong>
+                        @(Model.FechaAltaPresencialUtc.HasValue
+                            ? AgendaPeluqueroService.ConvertirUtcASalonLocal(Model.FechaAltaPresencialUtc.Value).ToString("dd/MM/yyyy")
+                            : "Registro web")
+                    </strong>
+                </li>
+                <li class="d-flex justify-content-between py-2">
+                    <span class="text-muted">Alta portal web</span>
+                    <strong>
+                        @(Model.FechaAltaUsuarioWebUtc.HasValue
+                            ? AgendaPeluqueroService.ConvertirUtcASalonLocal(Model.FechaAltaUsuarioWebUtc.Value).ToString("dd/MM/yyyy")
+                            : "-")
+                    </strong>
+                </li>
+            </ul>
+
+            <a asp-action="ConfiguracionCuenta" class="btn btn-outline-secondary w-100 cli-btn">
+                <i class="bi bi-gear"></i> Ir a seguridad y configuración
+            </a>
+        </section>
+    </div>
+</div>

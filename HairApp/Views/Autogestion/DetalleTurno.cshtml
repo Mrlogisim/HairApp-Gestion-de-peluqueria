@@ -1,0 +1,180 @@
+@model HairApp.Models.ViewModels.AutogestionDetalleTurnoVm
+@{
+    var t = Model.Detalle.Turno;
+    var badgeCls = $"cli-badge-{t.Estado.ToLowerInvariant().Replace(" ", "")}";
+    ViewData["Title"] = $"Turno #{t.IdTurno}";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <section class="cli-card mb-4">
+            <div class="cli-card-header">
+                <div>
+                    <h2 class="cli-card-title">Detalle del turno #@t.IdTurno</h2>
+                    <span class="small text-muted">@t.SituacionTemporal</span>
+                </div>
+                <span class="cli-badge @badgeCls">@t.Estado</span>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-4">
+                    <div class="small text-muted">Fecha</div>
+                    <div class="fw-bold">@t.Fecha.ToString("dd/MM/yyyy")</div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="small text-muted">Horario</div>
+                    <div class="fw-bold">@t.HoraInicio.ToString("HH:mm") - @t.HoraFin.ToString("HH:mm") hs</div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="small text-muted">Duración total</div>
+                    <div class="fw-bold">@Model.Detalle.DuracionTotalMinutos min</div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(t.Observacion))
+            {
+                <div class="p-3 rounded-3 bg-light border small mb-3">
+                    <strong class="d-block mb-1">Observaciones</strong>
+                    <span>@t.Observacion</span>
+                </div>
+            }
+
+            <h3 class="h6 fw-bold mt-3 mb-2">Servicios y profesionales</h3>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Servicio</th>
+                            <th>Profesional</th>
+                            <th class="text-end">Duración</th>
+                            <th class="text-end">Precio ref.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in t.Detalles)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@d.NombreServicio</td>
+                                <td>@d.NombrePeluquero</td>
+                                <td class="text-end">@d.Duracion min</td>
+                                <td class="text-end">$@d.Precio.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (Model.Detalle.Venta != null)
+        {
+            var v = Model.Detalle.Venta;
+            <section class="cli-card">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title"><i class="bi bi-receipt me-2 text-success"></i>Comprobante de venta #@v.IdVentaTurno</h2>
+                    <span class="badge text-bg-success">@v.Estado</span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-4">
+                        <div class="small text-muted">Fecha emisión</div>
+                        <div class="fw-semibold">@v.FechaHoraLocal.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="small text-muted">Comprobante</div>
+                        <div class="fw-semibold">@(string.IsNullOrWhiteSpace(v.Comprobante) ? "-" : v.Comprobante)</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="small text-muted">Seña</div>
+                        <div class="fw-semibold">$@v.Sena.ToString("N2")</div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between py-1 border-top">
+                    <span class="text-muted">Subtotal</span>
+                    <span>$@v.Subtotal.ToString("N2")</span>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span class="text-muted">Descuento</span>
+                    <span class="text-success">-$@v.Descuento.ToString("N2")</span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-top fw-bold fs-5">
+                    <span>Total abonado</span>
+                    <span class="text-primary">$@v.Total.ToString("N2")</span>
+                </div>
+            </section>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <section class="cli-card mb-4">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title">Resumen económico</h2>
+            </div>
+
+            <div class="d-flex justify-content-between py-1">
+                <span class="text-muted">Subtotal servicios</span>
+                <span>$@t.ImporteEstimado.ToString("N2")</span>
+            </div>
+            <div class="d-flex justify-content-between py-1">
+                <span class="text-muted">Descuento</span>
+                <span class="text-success">-$@t.DescuentoEstimado.ToString("N2")</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 mt-2 border-top fw-bold">
+                <span>@(t.TieneVentaRegistrada ? "Total definitivo" : "Total estimado")</span>
+                <span class="fs-5 text-primary">$@t.ImporteFinal.ToString("N2")</span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.PromocionTrazableAuditoria))
+            {
+                <div class="mt-2 small text-success fw-semibold">
+                    <i class="bi bi-tag-fill me-1"></i>Promoción: @Model.PromocionTrazableAuditoria
+                </div>
+            }
+        </section>
+
+        <section class="cli-card">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title">Acciones</h2>
+            </div>
+
+            <div class="d-grid gap-2">
+                @if (Model.PuedeModificar)
+                {
+                    <a asp-action="ModificarTurno" asp-route-id="@t.IdTurno" class="btn cli-btn cli-btn-primary">
+                        <i class="bi bi-pencil-square"></i> Modificar turno
+                    </a>
+                }
+
+                @if (Model.PuedeResenar)
+                {
+                    <a asp-action="MisResenas" asp-route-idTurno="@t.IdTurno" class="btn btn-warning cli-btn">
+                        <i class="bi bi-star-fill"></i> Calificar visita
+                    </a>
+                }
+                else if (Model.YaTieneResena)
+                {
+                    <a asp-action="MisResenas" class="btn btn-outline-success cli-btn">
+                        <i class="bi bi-check-circle"></i> Ya calificaste este turno
+                    </a>
+                }
+
+                @if (Model.PuedeCancelar)
+                {
+                    <form asp-action="CancelarTurno" asp-route-id="@t.IdTurno" method="post" class="border-top pt-3 mt-1">
+                        @Html.AntiForgeryToken()
+                        <label for="motivoCancel" class="form-label small fw-semibold">Motivo de cancelación (opcional)</label>
+                        <input id="motivoCancel" name="motivo" type="text" maxlength="250" class="form-control form-control-sm mb-2" placeholder="Ej: cambio de planes..." />
+                        <button type="submit" class="btn btn-outline-danger w-100 cli-btn">
+                            <i class="bi bi-x-circle"></i> Cancelar turno
+                        </button>
+                    </form>
+                }
+
+                <a asp-action="MisTurnos" class="btn btn-outline-secondary cli-btn">
+                    <i class="bi bi-arrow-left"></i> Volver a Mis Turnos
+                </a>
+            </div>
+        </section>
+    </div>
+</div>

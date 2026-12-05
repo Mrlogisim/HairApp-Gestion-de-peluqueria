@@ -1,0 +1,53 @@
+@page
+@model RestablecerCuentaModel
+@{
+    ViewData["Title"] = "Restablecer cuenta";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+}
+
+<section class="auth-split" aria-label="Restablecimiento voluntario de cuenta">
+    <aside class="auth-brand-panel" aria-label="Identidad de HairApp">
+        <div class="auth-brand-mark">
+            <span class="auth-brand-badge" aria-hidden="true"><i class="bi bi-arrow-counterclockwise"></i></span>
+            <div>
+                <span class="auth-brand-title">HairApp</span>
+                <span class="auth-brand-tag">Reactivación</span>
+            </div>
+        </div>
+        <div class="auth-brand-copy">
+            <span class="auth-brand-kicker">Baja voluntaria vigente</span>
+            <h2 class="auth-brand-headline">Recuperá tu cuenta conservando todo tu historial.</h2>
+            <p class="auth-brand-subtext">Tu perfil, turnos históricos y beneficios asignados permanecen intactos.</p>
+        </div>
+    </aside>
+
+    <div class="auth-form-panel">
+        <header class="auth-header">
+            <h1 class="auth-title">Restablecer cuenta de cliente</h1>
+        </header>
+
+        @if (!Model.TokenValido)
+        {
+            <div class="alert alert-danger" role="alert">@Model.MensajeError</div>
+            <a asp-page="./Login" class="btn auth-btn-primary w-100 mt-3">Volver a Iniciar sesión</a>
+        }
+        else
+        {
+            <div class="alert alert-info" role="status">
+                <p class="mb-2">Hola <strong>@Model.NombreCliente</strong>, tu cuenta fue dada de baja voluntariamente y aún se encuentra dentro del plazo de <strong>@Model.DiasPlazo días</strong>@(Model.FechaLimiteRestablecimiento.HasValue ? $" (hasta el {Model.FechaLimiteRestablecimiento.Value:dd/MM/yyyy})" : "").</p>
+                <p class="mb-0 small">¿Confirmás que deseás reactivar tu acceso al portal de autogestión?</p>
+            </div>
+
+            <form method="post">
+                <input asp-for="Token" type="hidden" />
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div class="d-grid gap-2 mt-3">
+                    <button id="btn-confirmar-restablecimiento" type="submit" class="btn auth-btn-primary w-100">
+                        <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Confirmar y reactivar mi cuenta
+                    </button>
+                    <a asp-page="./Login" class="btn btn-outline-secondary w-100">Cancelar</a>
+                </div>
+            </form>
+        }
+    </div>
+</section>

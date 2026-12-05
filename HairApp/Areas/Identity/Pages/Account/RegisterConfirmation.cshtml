@@ -1,0 +1,56 @@
+@page
+@model RegisterConfirmationModel
+@{
+    ViewData["Title"] = "Confirmación de registro";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+}
+
+<section class="auth-split" aria-label="Confirmación de registro">
+    <aside class="auth-brand-panel" aria-label="Identidad de HairApp">
+        <div class="auth-brand-mark">
+            <span class="auth-brand-badge" aria-hidden="true"><i class="bi bi-envelope-check"></i></span>
+            <div>
+                <span class="auth-brand-title">HairApp</span>
+                <span class="auth-brand-tag">Verificación de Correo</span>
+            </div>
+        </div>
+        <div class="auth-brand-copy">
+            <span class="auth-brand-kicker">Paso siguiente</span>
+            <h2 class="auth-brand-headline">Confirmá tu dirección de correo electrónico.</h2>
+            <p class="auth-brand-subtext">La confirmación es obligatoria antes de ingresar al portal de clientes.</p>
+        </div>
+    </aside>
+
+    <div class="auth-form-panel">
+        <header class="auth-header">
+            <h1 class="auth-title">Registro completado</h1>
+            <p class="auth-subtitle">Cuenta asociada a <strong>@Model.Email</strong></p>
+        </header>
+
+        @if (Model.CorreoEnviado)
+        {
+            <div class="alert alert-success" role="status">
+                <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>@Model.Mensaje
+            </div>
+        }
+        else if (!Model.SmtpConfigurado)
+        {
+            <div class="alert alert-warning" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+                Tu cuenta fue creada, pero el servicio SMTP aún no está configurado en el servidor, por lo que no se pudo enviar el correo de confirmación. Comunicate con la administración o intentá reenviar más tarde.
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@Model.Mensaje
+            </div>
+        }
+
+        <div class="d-grid gap-2 mt-3">
+            <a asp-page="./Login" class="btn auth-btn-primary w-100">Ir a Iniciar sesión</a>
+            <a asp-page="./ResendEmailConfirmation" class="btn btn-outline-secondary w-100">Reenviar enlace de confirmación</a>
+            <a asp-controller="Landing" asp-action="Index" asp-area="" class="btn btn-link">Volver al inicio</a>
+        </div>
+    </div>
+</section>

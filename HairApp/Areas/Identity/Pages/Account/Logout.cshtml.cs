@@ -48,6 +48,10 @@ namespace HairApp.Areas.Identity.Pages.Account
                         (string.Equals(usuario.Rol?.Name, NombresRol.Peluquero, StringComparison.OrdinalIgnoreCase) ||
                          await db.Peluqueros.AsNoTracking().AnyAsync(p => p.IdUsuario == userId));
 
+                    var esCliente = usuario != null && !esPeluquero &&
+                        (string.Equals(usuario.Rol?.Name, NombresRol.Cliente, StringComparison.OrdinalIgnoreCase) ||
+                         await db.Clientes.AsNoTracking().AnyAsync(c => c.IdUsuario == userId));
+
                     if (esPeluquero)
                     {
                         await auditoria.RegistrarAsync(
@@ -57,21 +61,26 @@ namespace HairApp.Areas.Identity.Pages.Account
                             ResultadosAuditoria.Exito,
                             $"Cierre de sesión de peluquero (Usuario #{userId}).");
                     }
+                    else if (esCliente)
+                    {
+                        await auditoria.RegistrarAsync(
+                            userId,
+                            "CierreSesion",
+                            "Cliente",
+                            ResultadosAuditoria.Exito,
+                            $"Cierre de sesión de cliente (Usuario #{userId}).");
+                    }
                 }
             }
 
             await _signInManager.SignOutAsync();
             _logger.LogInformation("User logged out.");
-            if (returnUrl != null)
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
             }
-            else
-            {
-                // This needs to be a redirect so that the browser performs a new
-                // request and the identity for the user gets updated.
-                return RedirectToPage();
-            }
+
+            return LocalRedirect(Url.Content("~/"));
         }
     }
 }

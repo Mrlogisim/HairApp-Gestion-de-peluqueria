@@ -790,9 +790,13 @@ namespace HairApp.Tests
                     Assert.Equal(HttpStatusCode.Redirect, gTipo.StatusCode);
                     Assert.Contains("AccessDenied", gTipo.Headers.Location?.ToString());
 
-                    var srvPage = await cliClient.GetAsync("/Servicios");
-                    Assert.Equal(HttpStatusCode.OK, srvPage.StatusCode);
-                    var tokenCli = ExtraerToken(await srvPage.Content.ReadAsStringAsync());
+                    var gSrvCli = await cliClient.GetAsync("/Servicios");
+                    Assert.Equal(HttpStatusCode.Redirect, gSrvCli.StatusCode);
+                    Assert.Contains("AccessDenied", gSrvCli.Headers.Location?.ToString());
+
+                    var loginPageCli = await cliClient.GetAsync("/Identity/Account/Login");
+                    Assert.Equal(HttpStatusCode.OK, loginPageCli.StatusCode);
+                    var tokenCli = ExtraerToken(await loginPageCli.Content.ReadAsStringAsync());
 
                     var pEq = await cliClient.PostAsync("/Equipamientos/Crear", new FormUrlEncodedContent(new Dictionary<string, string>
                     {

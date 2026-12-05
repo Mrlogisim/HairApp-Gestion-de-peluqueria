@@ -1,6 +1,7 @@
 using HairApp.Data;
 using HairApp.Models;
 using HairApp.Models.ViewModels;
+using HairApp.Security;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -14,6 +15,7 @@ using System.Threading.Tasks;
 namespace HairApp.Controllers
 {
     [Authorize]
+    [SoloPersonalInterno]
     public class ServiciosController : Controller
     {
         private readonly ServicioService _servicioService;

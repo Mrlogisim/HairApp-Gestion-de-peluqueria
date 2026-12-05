@@ -1,0 +1,32 @@
+@{
+    ViewData["Title"] = "Confirmación de cambio de correo";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+    var exito = ViewData["CambioCorreoExitoso"] is bool ok && ok;
+    var mensaje = ViewData["CambioCorreoMensaje"] as string ?? "Operación procesada.";
+}
+
+<section class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 text-center">
+                <div class="mb-3">
+                    <i class="bi @(exito ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger")" style="font-size:2.6rem;"></i>
+                </div>
+                <h1 class="h4 fw-bold mb-2">@(exito ? "Correo actualizado" : "No se pudo confirmar")</h1>
+                <p class="text-muted mb-4">@mensaje</p>
+
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a asp-controller="Autogestion" asp-action="ConfiguracionCuenta" class="btn btn-primary">Volver a configuración</a>
+                    }
+                    else
+                    {
+                        <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-primary">Iniciar sesión</a>
+                    }
+                    <a asp-controller="Landing" asp-action="Index" class="btn btn-outline-secondary">Ir al inicio</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

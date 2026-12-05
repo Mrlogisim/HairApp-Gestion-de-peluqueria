@@ -971,6 +971,7 @@ namespace HairApp.Tests
             builder.Services.AddScoped<AgendaPeluqueroService>();
             builder.Services.AddScoped<PeluqueroService>();
             builder.Services.AddScoped<TurnoService>();
+            builder.Services.AddScoped<LandingService>();
             builder.Services.AddControllersWithViews()
                 .AddApplicationPart(typeof(ClientesController).Assembly);
             builder.Services.AddRazorPages();
@@ -1145,15 +1146,19 @@ namespace HairApp.Tests
                     Assert.DoesNotContain("href=\"/Clientes\"", perfilHtml, StringComparison.OrdinalIgnoreCase);
                 }
 
-                // 3. Cliente web activo: inicia sesión, ve Home/Index (sin menú Clientes), denegado en /Clientes
+                // 3. Cliente web activo: inicia sesión, denegado en /Home/Index y /Clientes; navega seguro en /Landing/Index sin menú Clientes
                 var cliWebClient = CrearClienteHttp(address);
                 using (cliWebClient)
                 {
                     Assert.Equal(HttpStatusCode.Redirect, (await LoginHttpAsync(cliWebClient, "cli.web.p06@hairapp.local", "HairAppTest#2026")).StatusCode);
                     var rHomeAntes = await cliWebClient.GetAsync("/Home/Index");
-                    Assert.Equal(HttpStatusCode.OK, rHomeAntes.StatusCode);
-                    var homeHtml = await rHomeAntes.Content.ReadAsStringAsync();
-                    Assert.DoesNotContain("href=\"/Clientes\"", homeHtml, StringComparison.OrdinalIgnoreCase);
+                    Assert.Equal(HttpStatusCode.Redirect, rHomeAntes.StatusCode);
+                    Assert.Contains("AccessDenied", rHomeAntes.Headers.Location?.ToString());
+
+                    var rLandingAntes = await cliWebClient.GetAsync("/Landing/Index");
+                    Assert.Equal(HttpStatusCode.OK, rLandingAntes.StatusCode);
+                    var landingHtml = await rLandingAntes.Content.ReadAsStringAsync();
+                    Assert.DoesNotContain("href=\"/Clientes\"", landingHtml, StringComparison.OrdinalIgnoreCase);
 
                     var rCliPanel = await cliWebClient.GetAsync("/Clientes");
                     Assert.Equal(HttpStatusCode.Redirect, rCliPanel.StatusCode);
@@ -1245,7 +1250,10 @@ namespace HairApp.Tests
 
                     using var cliReactClient = CrearClienteHttp(address);
                     Assert.Equal(HttpStatusCode.Redirect, (await LoginHttpAsync(cliReactClient, "cli.web.p06@hairapp.local", "HairAppTest#2026")).StatusCode);
-                    Assert.Equal(HttpStatusCode.OK, (await cliReactClient.GetAsync("/Home/Index")).StatusCode);
+                    Assert.Equal(HttpStatusCode.OK, (await cliReactClient.GetAsync("/Landing/Index")).StatusCode);
+                    var rHomeReact = await cliReactClient.GetAsync("/Home/Index");
+                    Assert.Equal(HttpStatusCode.Redirect, rHomeReact.StatusCode);
+                    Assert.Contains("AccessDenied", rHomeReact.Headers.Location?.ToString());
                 }
             }
             finally

@@ -1,0 +1,132 @@
+@model HairApp.Models.ViewModels.AutogestionMisPromocionesVm
+@{
+    ViewData["Title"] = "Mis Promociones";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <section class="cli-card h-100">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-award me-2 text-primary"></i>Beneficios personales disponibles</h2>
+            </div>
+
+            @if (Model.BeneficiosDisponibles.Count > 0)
+            {
+                foreach (var p in Model.BeneficiosDisponibles)
+                {
+                    <article class="border rounded-3 p-3 mb-3 bg-light-subtle">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h3 class="h6 fw-bold mb-1">@p.Nombre</h3>
+                            <span class="badge text-bg-success">@p.EtiquetaDescuento</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(p.Descripcion))
+                        {
+                            <p class="small text-muted mb-2">@p.Descripcion</p>
+                        }
+                        <div class="small mb-2">
+                            <strong>Servicios incluidos:</strong> @string.Join(", ", p.ServiciosIncluidos)
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span class="small text-muted">Vigencia: @p.FechaInicio.ToString("dd/MM/yyyy") - @p.FechaFin.ToString("dd/MM/yyyy")</span>
+                            <a asp-action="ReservarTurno" asp-route-idPromocion="@p.IdPromocion" class="btn btn-sm cli-btn cli-btn-primary">
+                                Usar en reserva
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
+            else
+            {
+                <p class="text-muted mb-0">No tenés beneficios personalizados disponibles por el momento.</p>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-6">
+        <section class="cli-card h-100">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-tags me-2 text-primary"></i>Promociones generales vigentes</h2>
+            </div>
+
+            @if (Model.PromocionesGenerales.Count > 0)
+            {
+                foreach (var p in Model.PromocionesGenerales)
+                {
+                    <article class="border rounded-3 p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h3 class="h6 fw-bold mb-1">@p.Nombre</h3>
+                            <span class="badge text-bg-primary">@p.EtiquetaDescuento</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(p.Descripcion))
+                        {
+                            <p class="small text-muted mb-2">@p.Descripcion</p>
+                        }
+                        <div class="small mb-2">
+                            <strong>Servicios incluidos:</strong> @string.Join(", ", p.ServiciosIncluidos)
+                            @if (p.RequiereComboCompleto)
+                            {
+                                <span class="text-muted">(requiere combo completo)</span>
+                            }
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span class="small text-muted">Vigente hasta @p.FechaFin.ToString("dd/MM/yyyy")</span>
+                            <a asp-action="ReservarTurno" asp-route-idPromocion="@p.IdPromocion" class="btn btn-sm btn-outline-primary cli-btn">
+                                Reservar con promo
+                            </a>
+                        </div>
+                    </article>
+                }
+            }
+            else
+            {
+                <p class="text-muted mb-0">No hay promociones generales vigentes para hoy.</p>
+            }
+        </section>
+    </div>
+
+    @if (Model.HistorialBeneficios.Count > 0)
+    {
+        <div class="col-12">
+            <section class="cli-card">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title">Historial de beneficios asignados</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Promoción</th>
+                                <th>Descuento</th>
+                                <th>Estado</th>
+                                <th>Fecha asignación</th>
+                                <th>Turno asociado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in Model.HistorialBeneficios)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@h.Nombre</td>
+                                    <td>@h.EtiquetaDescuento</td>
+                                    <td><span class="badge text-bg-secondary">@h.EstadoBeneficio</span></td>
+                                    <td>@(h.FechaAsignacion.HasValue ? h.FechaAsignacion.Value.ToString("dd/MM/yyyy") : "-")</td>
+                                    <td>
+                                        @if (h.IdTurnoAsociado.HasValue)
+                                        {
+                                            <a asp-action="DetalleTurno" asp-route-id="@h.IdTurnoAsociado.Value">Turno #@h.IdTurnoAsociado.Value</a>
+                                        }
+                                        else
+                                        {
+                                            <span>-</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    }
+</div>

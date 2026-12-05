@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using HairApp.Models;
+using HairApp.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace HairApp.Controllers
 {
     [Authorize] // Requiere login para acceder y cargar la vista de Home/Index
+    [SoloPersonalInterno]
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;
@@ -21,11 +23,13 @@ namespace HairApp.Controllers
             return View();
         }
 
+        [AllowAnonymous]
         public IActionResult Privacy()
         {
             return View();
         }
 
+        [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

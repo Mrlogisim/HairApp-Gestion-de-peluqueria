@@ -1,0 +1,60 @@
+@model HairApp.Models.ViewModels.AutogestionEditarPerfilDto
+@{
+    ViewData["Title"] = "Editar Perfil";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <section class="cli-card">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-pencil-square me-2 text-primary"></i>Actualizar datos personales</h2>
+                <a asp-action="MiPerfil" class="btn btn-sm btn-outline-secondary cli-btn">Volver</a>
+            </div>
+
+            <form asp-action="EditarPerfil" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Nombre" class="form-label fw-semibold">Nombre</label>
+                        <input asp-for="Nombre" class="form-control" />
+                        <span asp-validation-for="Nombre" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Apellido" class="form-label fw-semibold">Apellido</label>
+                        <input asp-for="Apellido" class="form-control" />
+                        <span asp-validation-for="Apellido" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Telefono" class="form-label fw-semibold">Teléfono</label>
+                        <input asp-for="Telefono" class="form-control" />
+                        <span asp-validation-for="Telefono" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="FechaNacimiento" class="form-label fw-semibold">Fecha de nacimiento</label>
+                        <input asp-for="FechaNacimiento" type="date" class="form-control" />
+                        <span asp-validation-for="FechaNacimiento" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="FotoPerfil" class="form-label fw-semibold">URL de foto de perfil (opcional)</label>
+                        <input asp-for="FotoPerfil" class="form-control" placeholder="https://..." />
+                        <span asp-validation-for="FotoPerfil" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a asp-action="MiPerfil" class="btn btn-outline-secondary cli-btn">Cancelar</a>
+                    <button type="submit" class="btn cli-btn cli-btn-primary">
+                        <i class="bi bi-check-lg"></i> Guardar cambios
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

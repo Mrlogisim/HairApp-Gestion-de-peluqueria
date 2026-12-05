@@ -1,0 +1,58 @@
+@model List<HairApp.Models.ViewModels.AutogestionCalendarioEventoVm>
+@{
+    ViewData["Title"] = "Calendario de Turnos";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+    var anio = ViewData["CalendarioAnio"] is int y ? y : DateTime.Today.Year;
+    var mes = ViewData["CalendarioMes"] is int m ? m : DateTime.Today.Month;
+}
+
+<section id="cliCalendarioRoot"
+         class="cli-card"
+         data-anio="@anio"
+         data-mes="@mes"
+         data-url-eventos="@Url.Action("EventosCalendario", "Autogestion")">
+    <div class="cli-card-header">
+        <div>
+            <h2 class="cli-card-title"><i class="bi bi-calendar3 me-2 text-primary"></i>Mi Calendario</h2>
+            <p class="text-muted small mb-0">Visualizá tus reservas, turnos concluidos y cancelaciones mes a mes.</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" id="cliCalPrev" class="btn btn-sm btn-outline-secondary cli-btn" aria-label="Mes anterior">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <strong id="cliCalendarioMesLabel" class="px-2">@($"{mes:00}/{anio}")</strong>
+            <button type="button" id="cliCalNext" class="btn btn-sm btn-outline-secondary cli-btn" aria-label="Mes siguiente">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+            <button type="button" id="cliCalHoy" class="btn btn-sm btn-outline-primary cli-btn">Hoy</button>
+            <a asp-action="ReservarTurno" class="btn btn-sm cli-btn cli-btn-primary">
+                <i class="bi bi-plus-circle"></i> Reservar
+            </a>
+        </div>
+    </div>
+
+    <div id="cliCalendarioGrid" class="cli-cal-grid"></div>
+
+    @if (Model.Count > 0)
+    {
+        <div class="mt-4 pt-3 border-top">
+            <h3 class="h6 fw-bold mb-2">Resumen del mes inicial</h3>
+            <div class="row g-2">
+                @foreach (var ev in Model)
+                {
+                    <div class="col-md-6 col-lg-4">
+                        <a href="@ev.UrlDetalle" class="d-block border rounded-3 p-2 text-decoration-none text-dark bg-light-subtle">
+                            <div class="d-flex justify-content-between small fw-bold">
+                                <span>@ev.FechaIso &middot; @ev.HoraInicio - @ev.HoraFin</span>
+                                <span class="text-primary">@ev.Estado</span>
+                            </div>
+                            <div class="small text-truncate">@ev.ServiciosResumen</div>
+                            <div class="small text-muted text-truncate">@ev.ProfesionalesResumen</div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>

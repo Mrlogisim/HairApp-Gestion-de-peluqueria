@@ -1,0 +1,852 @@
+@using HairApp.Models.ViewModels
+@model LandingPaginaVm
+
+@{
+    ViewData["Title"] = "Inicio";
+    Layout = "~/Views/Shared/_LandingLayout.cshtml";
+    var u = Model.Usuario;
+    var c = Model.Contacto;
+}
+
+<header class="lnd-navbar-wrap sticky-top">
+    <nav class="navbar navbar-expand-lg lnd-navbar container" aria-label="Navegación principal">
+        <a class="lnd-brand" href="#inicio">
+            <span class="lnd-brand-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <line x1="20" y1="4" x2="8.12" y2="15.88" />
+                    <line x1="14.47" y1="14.48" x2="20" y2="20" />
+                    <line x1="8.12" y1="8.12" x2="12" y2="12" />
+                </svg>
+            </span>
+            <span>
+                <span class="lnd-brand-name">HairApp</span>
+                <span class="lnd-brand-sub">Peluquería &amp; Estilismo</span>
+            </span>
+        </a>
+
+        <button class="navbar-toggler lnd-toggler"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#lndNavbarMenu"
+                aria-controls="lndNavbarMenu"
+                aria-expanded="false"
+                aria-label="Abrir menú de navegación">
+            <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+
+        <div class="collapse navbar-collapse" id="lndNavbarMenu">
+            <ul class="navbar-nav mx-auto mb-2 mb-lg-0 lnd-nav-links">
+                <li class="nav-item"><a class="nav-link" href="#inicio">Inicio</a></li>
+                <li class="nav-item"><a class="nav-link" href="#servicios">Servicios</a></li>
+                <li class="nav-item"><a class="nav-link" href="#profesionales">Profesionales</a></li>
+                <li class="nav-item"><a class="nav-link" href="#promociones">Promociones</a></li>
+                <li class="nav-item"><a class="nav-link" href="#como-funciona">Cómo funciona</a></li>
+                <li class="nav-item"><a class="nav-link" href="#contacto">Contacto</a></li>
+            </ul>
+
+            <div class="lnd-nav-actions">
+                @if (!u.EstaAutenticado)
+                {
+                    <a asp-area="Identity" asp-page="/Account/Login" class="btn lnd-btn lnd-btn-ghost">
+                        Iniciar sesión
+                    </a>
+                    <a asp-area="Identity" asp-page="/Account/Register" class="btn lnd-btn lnd-btn-primary">
+                        Registrarse
+                    </a>
+                }
+                else
+                {
+                    if (u.EsPersonalAdministrativo && !string.IsNullOrEmpty(u.UrlDestinoPrincipal))
+                    {
+                        <a href="@u.UrlDestinoPrincipal" class="btn lnd-btn lnd-btn-primary">
+                            <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                            <span>@u.TextoDestinoPrincipal</span>
+                        </a>
+                    }
+                    else if (u.EsPeluquero && !string.IsNullOrEmpty(u.UrlDestinoPrincipal))
+                    {
+                        <a href="@u.UrlDestinoPrincipal" class="btn lnd-btn lnd-btn-primary">
+                            <i class="bi bi-person-badge" aria-hidden="true"></i>
+                            <span>@u.TextoDestinoPrincipal</span>
+                        </a>
+                        <a asp-controller="Turnos" asp-action="Index" class="btn lnd-btn lnd-btn-ghost">
+                            Turnos
+                        </a>
+                    }
+                    else if (u.EsCliente)
+                    {
+                        if (!string.IsNullOrEmpty(u.UrlDestinoPrincipal))
+                        {
+                            <a href="@u.UrlDestinoPrincipal" class="btn lnd-btn lnd-btn-primary">
+                                <i class="bi bi-person-circle" aria-hidden="true"></i>
+                                <span>@u.TextoDestinoPrincipal</span>
+                            </a>
+                            <a href="@u.UrlReservarTurno" class="btn lnd-btn lnd-btn-ghost">
+                                Reservar turno
+                            </a>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="btn lnd-btn lnd-btn-ghost"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalReservaInfo">
+                                <i class="bi bi-person-check" aria-hidden="true"></i>
+                                <span>Cuenta en verificación</span>
+                            </button>
+                        }
+                    }
+
+                    <form asp-area="Identity"
+                          asp-page="/Account/Logout"
+                          asp-route-returnUrl="@Url.Action("Index", "Landing", new { area = "" })"
+                          method="post"
+                          class="d-inline">
+                        <button type="submit" class="btn lnd-btn lnd-btn-outline-dark">
+                            Cerrar sesión
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </nav>
+</header>
+
+<main id="lnd-main">
+    @if (!string.IsNullOrWhiteSpace(Model.MensajeInformativo) || (u.EsCliente && string.IsNullOrEmpty(u.UrlDestinoPrincipal)))
+    {
+        var textoBanner = !string.IsNullOrWhiteSpace(Model.MensajeInformativo)
+            ? Model.MensajeInformativo
+            : $"Hola, {u.NombreMostrar}. Tu cuenta requiere completar la verificación de correo o perfil de cliente para habilitar el portal de autogestión.";
+        <div class="lnd-top-notice" role="status">
+            <div class="container d-flex align-items-center justify-content-between gap-3 flex-wrap py-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                    <span>@textoBanner</span>
+                </div>
+                <span class="lnd-pill-badge">Información de cuenta</span>
+            </div>
+        </div>
+    }
+
+    @if (Model.HuboErrorCargaDatos && !string.IsNullOrWhiteSpace(Model.MensajeErrorCarga))
+    {
+        <div class="container mt-3">
+            <div class="alert alert-warning d-flex align-items-center gap-2 mb-0" role="alert">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <span>@Model.MensajeErrorCarga</span>
+            </div>
+        </div>
+    }
+
+    @* 5.2 Inicio — Hero Section *@
+    <section id="inicio" class="lnd-hero" aria-labelledby="lnd-hero-title">
+        <div class="container">
+            <div class="row align-items-center g-4 g-lg-5">
+                <div class="col-lg-6">
+                    <span class="lnd-kicker">Cuidado capilar &amp; estilo personalizado</span>
+                    <h1 id="lnd-hero-title" class="lnd-hero-title">Tu próximo cambio empieza aquí.</h1>
+                    <p class="lnd-hero-lead">
+                        Explorá nuestros servicios activos, conocé al equipo de estilistas y consultá las promociones vigentes del salón antes de programar tu próxima visita.
+                    </p>
+
+                    <div class="lnd-hero-actions">
+                        @if (!string.IsNullOrEmpty(u.UrlReservarTurno))
+                        {
+                            <a href="@u.UrlReservarTurno" class="btn lnd-btn lnd-btn-primary lnd-btn-lg">
+                                <i class="bi bi-calendar2-plus" aria-hidden="true"></i>
+                                <span>Reservar turno</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="btn lnd-btn lnd-btn-primary lnd-btn-lg"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalReservaInfo">
+                                <i class="bi bi-calendar2-check" aria-hidden="true"></i>
+                                <span>Reservar turno</span>
+                            </button>
+                        }
+
+                        <a href="#servicios" class="btn lnd-btn lnd-btn-ghost lnd-btn-lg">
+                            <span>Ver servicios</span>
+                            <i class="bi bi-arrow-down-short" aria-hidden="true"></i>
+                        </a>
+                    </div>
+
+                    <div class="lnd-hero-metrics" aria-label="Resumen actual del catálogo">
+                        <div class="lnd-metric">
+                            <strong>@Model.Servicios.Count</strong>
+                            <span>Servicios activos</span>
+                        </div>
+                        <div class="lnd-metric">
+                            <strong>@Model.Profesionales.Count</strong>
+                            <span>Profesionales</span>
+                        </div>
+                        <div class="lnd-metric">
+                            <strong>@Model.Promociones.Count</strong>
+                            <span>Promociones vigentes</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="lnd-hero-visual">
+                        <div class="lnd-hero-image-card">
+                            <img src="~/images/resizer.jpeg"
+                                 alt="Espacio de atención y estilismo en HairApp"
+                                 class="lnd-hero-img"
+                                 onerror="this.classList.add('d-none'); this.nextElementSibling?.classList.remove('d-none');" />
+                            <div class="lnd-hero-img-fallback d-none" aria-hidden="true">
+                                <i class="bi bi-scissors"></i>
+                                <span>HairApp Salón</span>
+                            </div>
+                        </div>
+                        <div class="lnd-hero-float-card">
+                            <i class="bi bi-stars" aria-hidden="true"></i>
+                            <div>
+                                <strong>Atención organizada</strong>
+                                <span>Servicios, tiempos y beneficios claros desde el primer contacto.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* 5.3 Servicios *@
+    <section id="servicios" class="lnd-section lnd-section-alt" aria-labelledby="lnd-servicios-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Catálogo vigente</span>
+                    <h2 id="lnd-servicios-title" class="lnd-section-title">Nuestros servicios</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Servicios activos con tarifas y duraciones de referencia. La disponibilidad horaria efectiva se confirma según agenda y recursos al reservar.
+                </p>
+            </div>
+
+            @if (Model.Servicios.Any())
+            {
+                <div class="row g-4">
+                    @foreach (var srv in Model.Servicios)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <article class="lnd-card lnd-service-card h-100">
+                                <div class="lnd-card-top">
+                                    <span class="lnd-icon-box" aria-hidden="true">
+                                        <i class="bi bi-scissors"></i>
+                                    </span>
+                                    <span class="lnd-price-tag">$@srv.Precio.ToString("N2")</span>
+                                </div>
+                                <h3 class="lnd-card-title">@srv.Nombre</h3>
+                                <p class="lnd-card-text">@srv.Descripcion</p>
+                                <div class="lnd-card-footer">
+                                    <span class="lnd-duration">
+                                        <i class="bi bi-clock" aria-hidden="true"></i> @srv.Duracion min estimados
+                                    </span>
+                                    <button type="button"
+                                            class="btn lnd-btn-link js-lnd-service-info"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalDetalleServicio"
+                                            data-nombre="@srv.Nombre"
+                                            data-descripcion="@srv.Descripcion"
+                                            data-precio="$@srv.Precio.ToString("N2")"
+                                            data-duracion="@srv.Duracion min">
+                                        Más información <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                    </button>
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="lnd-empty-state">
+                    <i class="bi bi-scissors" aria-hidden="true"></i>
+                    <h3>Catálogo en actualización</h3>
+                    <p>En este momento no hay servicios públicos activos para mostrar. Consultanos directamente en el salón.</p>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* 5.4 Profesionales *@
+    <section id="profesionales" class="lnd-section" aria-labelledby="lnd-prof-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Equipo del salón</span>
+                    <h2 id="lnd-prof-title" class="lnd-section-title">Nuestros profesionales</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Conocé a quienes integran nuestro equipo y los servicios habilitados que realizan en el salón.
+                </p>
+            </div>
+
+            @if (Model.Profesionales.Any())
+            {
+                <div class="row g-4">
+                    @foreach (var prof in Model.Profesionales)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <article class="lnd-card lnd-pro-card h-100">
+                                <div class="lnd-pro-header">
+                                    @if (!string.IsNullOrWhiteSpace(prof.FotoPerfil))
+                                    {
+                                        <img src="@prof.FotoPerfil"
+                                             alt="Fotografía de @prof.NombreCompleto"
+                                             class="lnd-pro-avatar-img"
+                                             onerror="this.classList.add('d-none'); this.nextElementSibling?.classList.remove('d-none');" />
+                                        <span class="lnd-pro-avatar-fallback d-none" aria-hidden="true">@prof.Iniciales</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="lnd-pro-avatar-fallback" aria-hidden="true">@prof.Iniciales</span>
+                                    }
+                                    <div>
+                                        <h3 class="lnd-card-title mb-1">@prof.NombreCompleto</h3>
+                                        <span class="lnd-pro-role">Profesional de HairApp</span>
+                                    </div>
+                                </div>
+
+                                <p class="lnd-card-text">
+                                    @(!string.IsNullOrWhiteSpace(prof.Descripcion)
+                                        ? prof.Descripcion
+                                        : "Profesional habilitado en nuestro salón para brindarte atención personalizada.")
+                                </p>
+
+                                <div class="lnd-pro-services">
+                                    <span class="lnd-small-label">Servicios habilitados</span>
+                                    @if (prof.ServiciosActivos.Any())
+                                    {
+                                        <div class="lnd-tag-list">
+                                            @foreach (var srvNombre in prof.ServiciosActivos)
+                                            {
+                                                <span class="lnd-tag">@srvNombre</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <p class="small text-muted mb-0">Sin servicios públicos asociados por el momento.</p>
+                                    }
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="lnd-empty-state">
+                    <i class="bi bi-people" aria-hidden="true"></i>
+                    <h3>Equipo profesional en actualización</h3>
+                    <p>Actualmente no hay perfiles de profesionales publicados para consulta.</p>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* 5.5 Gestión de turnos y cómo funciona *@
+    <section id="como-funciona" class="lnd-section lnd-section-warm" aria-labelledby="lnd-how-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Autogestión de clientes</span>
+                    <h2 id="lnd-how-title" class="lnd-section-title">Cómo funcionan tus reservas online</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Desde el portal web podés gestionar tus turnos y consultar tu calendario personal directamente en HairApp.
+                </p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <article class="lnd-step-card h-100">
+                        <span class="lnd-step-num">01</span>
+                        <h3>Creá tu cuenta de cliente</h3>
+                        <p>Registrate como cliente para acceder de forma segura a tu espacio personal en el salón.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <article class="lnd-step-card h-100">
+                        <span class="lnd-step-num">02</span>
+                        <h3>Elegí uno o varios servicios</h3>
+                        <p>Combiná los servicios del catálogo viendo precios, duración estimada y promociones vigentes.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <article class="lnd-step-card h-100">
+                        <span class="lnd-step-num">03</span>
+                        <h3>Seleccioná profesional y horario</h3>
+                        <p>Visualizá turnos disponibles según agendas vigentes y duración completa de tu atención.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <article class="lnd-step-card h-100">
+                        <span class="lnd-step-num">04</span>
+                        <h3>Confirmá y consultá tu reserva</h3>
+                        <p>Mantené tus próximas citas organizadas en tu calendario personal y consultá tu historial.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* 5.6 Promociones y beneficios *@
+    <section id="promociones" class="lnd-section" aria-labelledby="lnd-promos-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Beneficios generales vigentes</span>
+                    <h2 id="lnd-promos-title" class="lnd-section-title">Promociones activas</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Promociones públicas vigentes. Cuando una promoción incluye varios servicios, se requiere solicitar el combo completo para acceder al descuento.
+                </p>
+            </div>
+
+            @if (Model.Promociones.Any())
+            {
+                <div class="row g-4">
+                    @foreach (var promo in Model.Promociones)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <article class="lnd-card lnd-promo-card h-100">
+                                <div class="lnd-card-top">
+                                    <span class="lnd-promo-badge">@promo.EtiquetaDescuento</span>
+                                    <span class="lnd-promo-dates">
+                                        @promo.FechaInicio.ToString("dd/MM/yyyy") &ndash; @promo.FechaFin.ToString("dd/MM/yyyy")
+                                    </span>
+                                </div>
+                                <h3 class="lnd-card-title">@promo.Nombre</h3>
+                                @if (!string.IsNullOrWhiteSpace(promo.Descripcion))
+                                {
+                                    <p class="lnd-card-text">@promo.Descripcion</p>
+                                }
+
+                                <div class="lnd-pro-services mb-3">
+                                    <span class="lnd-small-label">Servicios incluidos</span>
+                                    <div class="lnd-tag-list">
+                                        @foreach (var sNombre in promo.ServiciosIncluidos)
+                                        {
+                                            <span class="lnd-tag lnd-tag-accent">@sNombre</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="lnd-promo-rule">
+                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                    <span>@promo.CondicionAplicacion</span>
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="lnd-empty-state">
+                    <i class="bi bi-gift" aria-hidden="true"></i>
+                    <h3>Sin promociones generales vigentes</h3>
+                    <p>Por el momento no hay promociones públicas activas para la fecha actual. Consultá periódicamente nuestras novedades.</p>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* 5.7 Beneficios de utilizar HairApp *@
+    <section id="beneficios" class="lnd-section lnd-section-alt" aria-labelledby="lnd-benefits-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Experiencia pensada para vos</span>
+                    <h2 id="lnd-benefits-title" class="lnd-section-title">Por qué elegir HairApp</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Transparencia total en los servicios que podés consultar y en las herramientas de autogestión disponibles para tu comodidad.
+                </p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-tags"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Consulta de servicios y precios</h3>
+                        <p>Revisá en tiempo real el catálogo de servicios activos, valores vigentes y duración estimada antes de visitar el salón.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-person-lines-fill"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Acceso a profesionales</h3>
+                        <p>Conocé al equipo del salón y qué servicios realiza cada estilista habilitado.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-percent"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Consulta de promociones</h3>
+                        <p>Descubrí beneficios generales activos, fechas de vigencia y combinaciones de servicios aplicables.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-calendar2-week"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Organización de turnos</h3>
+                        <p>Reservá tus propios turnos online validando agendas reales del equipo, equipamiento y duración total.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Historial personal de servicios</h3>
+                        <p>Acceso ordenado a tus atenciones realizadas, próximos turnos, promociones y reseñas de tus visitas.</p>
+                    </article>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <article class="lnd-benefit-card h-100">
+                        <div class="lnd-benefit-head">
+                            <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-phone"></i></span>
+                            <span class="lnd-status-chip is-live">Disponible hoy</span>
+                        </div>
+                        <h3>Gestión desde cualquier dispositivo</h3>
+                        <p>Interfaz adaptable para consultar, reprogramar o cancelar tus próximas citas desde celular, tablet o computadora.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* 5.8 Preguntas frecuentes *@
+    <section id="faq" class="lnd-section" aria-labelledby="lnd-faq-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Dudas habituales</span>
+                    <h2 id="lnd-faq-title" class="lnd-section-title">Preguntas frecuentes</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Información clara sobre tus reservas online, cuentas, servicios y promociones.
+                </p>
+            </div>
+
+            <div class="accordion lnd-accordion" id="lndFaqAccordion">
+                <div class="accordion-item">
+                    <h3 class="accordion-header" id="faqHead1">
+                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faqCol1" aria-expanded="true" aria-controls="faqCol1">
+                            ¿Cómo puedo crear mi cuenta de cliente?
+                        </button>
+                    </h3>
+                    <div id="faqCol1" class="accordion-collapse collapse show" aria-labelledby="faqHead1" data-bs-parent="#lndFaqAccordion">
+                        <div class="accordion-body">
+                            Podés crear tu cuenta directamente desde la opción <strong>Registrarse</strong> completando tus datos personales y confirmando tu correo electrónico. Si ya te atendiste presencialmente, también podés coordinar la vinculación con el salón.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header" id="faqHead2">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCol2" aria-expanded="false" aria-controls="faqCol2">
+                            ¿Los servicios publicados aquí siempre tienen horario inmediato?
+                        </button>
+                    </h3>
+                    <div id="faqCol2" class="accordion-collapse collapse" aria-labelledby="faqHead2" data-bs-parent="#lndFaqAccordion">
+                        <div class="accordion-body">
+                            Esta página muestra todos los servicios activos del salón con su precio y duración estimada. La disponibilidad efectiva para un día y horario puntual se verifica según la agenda de cada profesional, insumos y equipamiento requerido.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header" id="faqHead3">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCol3" aria-expanded="false" aria-controls="faqCol3">
+                            ¿Cómo reservo un turno?
+                        </button>
+                    </h3>
+                    <div id="faqCol3" class="accordion-collapse collapse" aria-labelledby="faqHead3" data-bs-parent="#lndFaqAccordion">
+                        <div class="accordion-body">
+                            Iniciá sesión en tu cuenta de cliente y entrá a <strong>Mi Portal &gt; Reservar turno</strong> para elegir servicios, profesionales y horarios disponibles en tiempo real, o bien coordiná tu turno directamente con el personal del salón.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header" id="faqHead4">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCol4" aria-expanded="false" aria-controls="faqCol4">
+                            ¿Cómo se gestionan la modificación y cancelación de reservas?
+                        </button>
+                    </h3>
+                    <div id="faqCol4" class="accordion-collapse collapse" aria-labelledby="faqHead4" data-bs-parent="#lndFaqAccordion">
+                        <div class="accordion-body">
+                            Desde tu portal en <strong>Mis turnos</strong> podés reprogramar o cancelar turnos futuros en estado Reservado conforme a la disponibilidad del salón.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="accordion-item">
+                    <h3 class="accordion-header" id="faqHead5">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faqCol5" aria-expanded="false" aria-controls="faqCol5">
+                            ¿Cómo funcionan las promociones con múltiples servicios?
+                        </button>
+                    </h3>
+                    <div id="faqCol5" class="accordion-collapse collapse" aria-labelledby="faqHead5" data-bs-parent="#lndFaqAccordion">
+                        <div class="accordion-body">
+                            Las promociones compuestas por más de un servicio requieren incluir la totalidad de los servicios asociados en la misma reserva y dentro de su período de vigencia.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* 5.9 Contacto *@
+    <section id="contacto" class="lnd-section lnd-section-alt" aria-labelledby="lnd-contact-title">
+        <div class="container">
+            <div class="lnd-section-head">
+                <div>
+                    <span class="lnd-kicker">Atención al público</span>
+                    <h2 id="lnd-contact-title" class="lnd-section-title">Contacto</h2>
+                </div>
+                <p class="lnd-section-desc">
+                    Canales comerciales oficiales configurados por la administración del salón.
+                </p>
+            </div>
+
+            @if (c.TieneAlgunDato)
+            {
+                <div class="row g-4">
+                    @if (!string.IsNullOrWhiteSpace(c.Direccion))
+                    {
+                        <div class="col-md-6 col-lg-3">
+                            <div class="lnd-contact-card h-100">
+                                <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-geo-alt"></i></span>
+                                <h3>Dirección</h3>
+                                <p>@c.Direccion</p>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(c.HorariosAtencion))
+                    {
+                        <div class="col-md-6 col-lg-3">
+                            <div class="lnd-contact-card h-100">
+                                <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-clock"></i></span>
+                                <h3>Horarios generales</h3>
+                                <p>@c.HorariosAtencion</p>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(c.TelefonoComercial))
+                    {
+                        <div class="col-md-6 col-lg-3">
+                            <div class="lnd-contact-card h-100">
+                                <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-telephone"></i></span>
+                                <h3>Teléfono</h3>
+                                <p>@c.TelefonoComercial</p>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(c.CorreoComercial))
+                    {
+                        <div class="col-md-6 col-lg-3">
+                            <div class="lnd-contact-card h-100">
+                                <span class="lnd-icon-box" aria-hidden="true"><i class="bi bi-envelope"></i></span>
+                                <h3>Correo</h3>
+                                <p><a href="mailto:@c.CorreoComercial">@c.CorreoComercial</a></p>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (c.TieneRedesSociales)
+                {
+                    <div class="lnd-social-bar mt-4">
+                        <span class="fw-semibold">Redes oficiales:</span>
+                        @if (!string.IsNullOrWhiteSpace(c.InstagramUrl))
+                        {
+                            <a href="@c.InstagramUrl" target="_blank" rel="noopener noreferrer" class="lnd-social-link">
+                                <i class="bi bi-instagram" aria-hidden="true"></i> Instagram
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(c.FacebookUrl))
+                        {
+                            <a href="@c.FacebookUrl" target="_blank" rel="noopener noreferrer" class="lnd-social-link">
+                                <i class="bi bi-facebook" aria-hidden="true"></i> Facebook
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(c.WhatsAppUrl))
+                        {
+                            <a href="@c.WhatsAppUrl" target="_blank" rel="noopener noreferrer" class="lnd-social-link">
+                                <i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp
+                            </a>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="lnd-empty-state">
+                    <i class="bi bi-shop" aria-hidden="true"></i>
+                    <h3>Información comercial pendiente de configuración</h3>
+                    <p>La dirección, horarios de atención y canales de contacto del salón se mostrarán aquí una vez que la administración los configure.</p>
+                </div>
+            }
+        </div>
+    </section>
+</main>
+
+@* 5.10 Footer *@
+<footer class="lnd-footer">
+    <div class="container">
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-4">
+                <div class="lnd-footer-brand">HairApp</div>
+                <p class="lnd-footer-text">
+                    Plataforma de atención, catálogo de servicios, profesionales y promociones de tu peluquería.
+                </p>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h3 class="lnd-footer-title">Secciones</h3>
+                <ul class="lnd-footer-links">
+                    <li><a href="#inicio">Inicio</a></li>
+                    <li><a href="#servicios">Servicios</a></li>
+                    <li><a href="#profesionales">Profesionales</a></li>
+                    <li><a href="#promociones">Promociones</a></li>
+                    <li><a href="#como-funciona">Cómo funciona</a></li>
+                    <li><a href="#contacto">Contacto</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h3 class="lnd-footer-title">Acceso</h3>
+                <ul class="lnd-footer-links">
+                    @if (!u.EstaAutenticado)
+                    {
+                        <li><a asp-area="Identity" asp-page="/Account/Login">Iniciar sesión</a></li>
+                        <li><a asp-area="Identity" asp-page="/Account/Register">Registrarse</a></li>
+                    }
+                    else if (!string.IsNullOrEmpty(u.UrlDestinoPrincipal))
+                    {
+                        <li><a href="@u.UrlDestinoPrincipal">@u.TextoDestinoPrincipal</a></li>
+                    }
+                    <li><a asp-controller="Home" asp-action="Privacy">Privacidad</a></li>
+                </ul>
+            </div>
+            @if (c.TieneAlgunDato)
+            {
+                <div class="col-lg-2">
+                    <h3 class="lnd-footer-title">Salón</h3>
+                    <ul class="lnd-footer-links">
+                        @if (!string.IsNullOrWhiteSpace(c.Direccion))
+                        {
+                            <li><span>@c.Direccion</span></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(c.TelefonoComercial))
+                        {
+                            <li><span>@c.TelefonoComercial</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+        <div class="lnd-footer-bottom">
+            <span>&copy; 2026 HairApp &middot; Todos los derechos reservados</span>
+        </div>
+    </div>
+</footer>
+
+@* Modal informativo de detalle de servicio (solo lectura) *@
+<div class="modal fade" id="modalDetalleServicio" tabindex="-1" aria-labelledby="modalDetalleServicioLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content lnd-modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="modalDetalleServicioLabel">Detalle del servicio</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <h3 id="lnd-mdl-srv-nombre" class="fs-4 mb-2"></h3>
+                <p id="lnd-mdl-srv-desc" class="text-muted mb-3"></p>
+                <div class="lnd-mdl-meta">
+                    <div>
+                        <span class="lnd-small-label">Precio vigente</span>
+                        <strong id="lnd-mdl-srv-precio"></strong>
+                    </div>
+                    <div>
+                        <span class="lnd-small-label">Duración estimada</span>
+                        <strong id="lnd-mdl-srv-duracion"></strong>
+                    </div>
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                    La disponibilidad efectiva de horario, profesional e insumos se confirma al momento de gestionar la reserva.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn lnd-btn lnd-btn-ghost" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Modal informativo para visitantes o clientes autenticados sobre reserva online *@
+<div class="modal fade" id="modalReservaInfo" tabindex="-1" aria-labelledby="modalReservaInfoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content lnd-modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="modalReservaInfoLabel">Reserva de turnos</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                @if (u.EsCliente)
+                {
+                    <p class="mb-2">
+                        Tu sesión está iniciada como <strong>@u.NombreMostrar</strong>.
+                    </p>
+                    <p class="text-muted mb-0">
+                        Tu cuenta aún requiere completar la verificación de correo o la vinculación de perfil de cliente para acceder al portal de autogestión. Podés comunicarte con el salón o verificar tu correo.
+                    </p>
+                }
+                else
+                {
+                    <p class="mb-2">
+                        Iniciá sesión o registrate para reservar tus turnos online desde el portal de clientes.
+                    </p>
+                    <p class="text-muted mb-0">
+                        También podés coordinar tu atención directamente con el personal del salón.
+                    </p>
+                }
+            </div>
+            <div class="modal-footer">
+                @if (!u.EstaAutenticado)
+                {
+                    <a asp-area="Identity" asp-page="/Account/Login" class="btn lnd-btn lnd-btn-primary">Iniciar sesión</a>
+                    <a asp-area="Identity" asp-page="/Account/Register" class="btn lnd-btn lnd-btn-ghost">Registrarse</a>
+                }
+                else
+                {
+                    <button type="button" class="btn lnd-btn lnd-btn-primary" data-bs-dismiss="modal">Entendido</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>

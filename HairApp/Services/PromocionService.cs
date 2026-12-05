@@ -1093,5 +1093,64 @@ namespace HairApp.Services
 
             return resultado;
         }
+
+        public async Task<List<LandingPromocionVm>> ObtenerPromocionesPublicasVigentesAsync(DateOnly fechaReferencia)
+        {
+            var filas = await _context.Promociones
+                .AsNoTracking()
+                .Where(p => p.Estado == EstadosRegistro.Activo &&
+                            p.FechaInicio <= fechaReferencia &&
+                            p.FechaFin >= fechaReferencia &&
+                            !p.ClientePromociones!.Any() &&
+                            p.PromoServicios!.Any() &&
+                            p.PromoServicios!.All(ps => ps.Servicio != null && ps.Servicio.Estado == EstadosRegistro.Activo))
+                .OrderBy(p => p.FechaFin)
+                .ThenBy(p => p.Nombre)
+                .ThenBy(p => p.Id_Promocion)
+                .Select(p => new
+                {
+                    p.Id_Promocion,
+                    p.Nombre,
+                    p.Descripcion,
+                    p.TipoDescuento,
+                    p.Valor,
+                    p.FechaInicio,
+                    p.FechaFin,
+                    Servicios = p.PromoServicios!
+                        .OrderBy(ps => ps.Servicio!.Nombre)
+                        .Select(ps => ps.Servicio!.Nombre)
+                        .ToList()
+                })
+                .ToListAsync();
+
+            return filas.Select(p =>
+            {
+                var tipoNorm = TiposDescuentoPromocion.Normalizar(p.TipoDescuento);
+                var esPorcentual = tipoNorm == TiposDescuentoPromocion.Porcentual;
+                var etiqueta = esPorcentual
+                    ? $"{p.Valor:0.##}% OFF"
+                    : $"${p.Valor:N2} OFF";
+                var serviciosUnicos = p.Servicios.Distinct().ToList();
+                var requiereCombo = serviciosUnicos.Count > 1;
+                var condicion = requiereCombo
+                    ? $"Requiere seleccionar todos los servicios incluidos ({string.Join(" + ", serviciosUnicos)}) dentro de la vigencia."
+                    : $"Aplica al reservar {serviciosUnicos.FirstOrDefault() ?? "el servicio incluido"} dentro de la vigencia.";
+
+                return new LandingPromocionVm
+                {
+                    IdPromocion = p.Id_Promocion,
+                    Nombre = p.Nombre,
+                    Descripcion = string.IsNullOrWhiteSpace(p.Descripcion) ? null : p.Descripcion.Trim(),
+                    TipoDescuento = p.TipoDescuento,
+                    Valor = p.Valor,
+                    EtiquetaDescuento = etiqueta,
+                    FechaInicio = p.FechaInicio,
+                    FechaFin = p.FechaFin,
+                    ServiciosIncluidos = serviciosUnicos,
+                    RequiereComboCompleto = requiereCombo,
+                    CondicionAplicacion = condicion
+                };
+            }).ToList();
+        }
     }
 }

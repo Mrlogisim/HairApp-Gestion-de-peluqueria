@@ -1,0 +1,197 @@
+@model HairApp.Models.ViewModels.AutogestionDashboardVm
+@{
+    ViewData["Title"] = "Inicio";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<div class="cli-card mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="text-uppercase small fw-bold text-primary">Bienvenido nuevamente</span>
+            <h2 class="h4 fw-bold mb-1 mt-1">Hola, @Model.Cliente.Nombre</h2>
+            <p class="text-muted mb-0">
+                Administrá tus próximos turnos, consultá tus beneficios disponibles y dejá tu opinión sobre tus visitas.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="ReservarTurno" class="btn cli-btn cli-btn-primary">
+                <i class="bi bi-calendar2-plus"></i>
+                <span>Reservar turno</span>
+            </a>
+            <a asp-action="Calendario" class="btn btn-outline-secondary cli-btn">
+                <i class="bi bi-calendar3"></i>
+                <span>Ver calendario</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="cli-stat-card">
+            <div class="cli-stat-label">Turnos activos</div>
+            <div class="cli-stat-value">@Model.TotalTurnosActivos</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="cli-stat-card">
+            <div class="cli-stat-label">Atenciones concluidas</div>
+            <div class="cli-stat-value">@Model.TotalTurnosConcluidos</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="cli-stat-card">
+            <div class="cli-stat-label">Promociones vigentes</div>
+            <div class="cli-stat-value">@Model.PromocionesDisponibles.Count</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="cli-stat-card">
+            <div class="cli-stat-label">Reseñas pendientes</div>
+            <div class="cli-stat-value">@Model.TurnosPendientesResena.Count</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="cli-card mb-4" aria-label="Próximo turno">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-calendar-event me-2 text-primary"></i>Tu próximo turno</h2>
+                <a asp-action="MisTurnos" class="btn btn-sm btn-outline-primary cli-btn">Ver todos</a>
+            </div>
+
+            @if (Model.ProximoTurno != null)
+            {
+                var p = Model.ProximoTurno;
+                var badgeCls = $"cli-badge-{p.Estado.ToLowerInvariant().Replace(" ", "")}";
+                <div class="p-3 rounded-3 border bg-light-subtle">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <div class="fw-bold fs-5">@p.Fecha.ToString("dddd dd/MM/yyyy") &middot; @p.HoraInicio.ToString("HH:mm") hs</div>
+                            <div class="text-muted small">Finalización estimada: @p.HoraFin.ToString("HH:mm") hs</div>
+                        </div>
+                        <span class="cli-badge @badgeCls">@p.Estado</span>
+                    </div>
+
+                    <div class="mb-2">
+                        <span class="small text-muted d-block">Servicios:</span>
+                        <strong>@(string.Join(", ", p.Servicios))</strong>
+                    </div>
+                    <div class="mb-3">
+                        <span class="small text-muted d-block">Profesional(es):</span>
+                        <span>@(string.Join(", ", p.Profesionales))</span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-action="DetalleTurno" asp-route-id="@p.IdTurno" class="btn btn-sm btn-primary cli-btn">
+                            Ver detalle
+                        </a>
+                        @if (p.PuedeModificar)
+                        {
+                            <a asp-action="ModificarTurno" asp-route-id="@p.IdTurno" class="btn btn-sm btn-outline-primary cli-btn">
+                                Modificar
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+                    <p class="mb-3">No tenés turnos programados por el momento.</p>
+                    <a asp-action="ReservarTurno" class="btn btn-sm cli-btn cli-btn-primary">Reservar ahora</a>
+                </div>
+            }
+        </section>
+
+        <section class="cli-card" aria-label="Últimos servicios realizados">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-clock-history me-2 text-primary"></i>Últimas atenciones</h2>
+                <a asp-action="Historial" class="btn btn-sm btn-outline-primary cli-btn">Historial completo</a>
+            </div>
+
+            @if (Model.UltimosServiciosRealizados.Count > 0)
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var item in Model.UltimosServiciosRealizados)
+                    {
+                        <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                            <div>
+                                <div class="fw-semibold">@string.Join(", ", item.Servicios)</div>
+                                <div class="small text-muted">
+                                    @item.Fecha.ToString("dd/MM/yyyy") &middot; @string.Join(", ", item.Profesionales)
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold">$@item.Importe.ToString("N2")</div>
+                                <a asp-action="DetalleTurno" asp-route-id="@item.IdTurno" class="small text-decoration-none">Ver detalle</a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-muted mb-0">Todavía no registrás servicios concluidos.</p>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        <section class="cli-card mb-4" aria-label="Turnos pendientes de reseña">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-star me-2 text-warning"></i>Pendientes de reseña</h2>
+                <a asp-action="MisResenas" class="btn btn-sm btn-outline-primary cli-btn">Ir a reseñas</a>
+            </div>
+
+            @if (Model.TurnosPendientesResena.Count > 0)
+            {
+                foreach (var r in Model.TurnosPendientesResena.Take(3))
+                {
+                    <div class="border rounded-3 p-3 mb-2">
+                        <div class="fw-semibold">@string.Join(", ", r.Servicios)</div>
+                        <div class="small text-muted mb-2">@r.Fecha.ToString("dd/MM/yyyy") &middot; @string.Join(", ", r.Profesionales)</div>
+                        <a asp-action="MisResenas" asp-route-idTurno="@r.IdTurno" class="btn btn-sm btn-outline-warning text-dark cli-btn">
+                            <i class="bi bi-star-fill text-warning"></i> Calificar visita
+                        </a>
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="text-muted mb-0">No tenés visitas concluidas pendientes de calificación.</p>
+            }
+        </section>
+
+        <section class="cli-card" aria-label="Promociones disponibles">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-gift me-2 text-primary"></i>Promociones disponibles</h2>
+                <a asp-action="MisPromociones" class="btn btn-sm btn-outline-primary cli-btn">Ver todas</a>
+            </div>
+
+            @if (Model.PromocionesDisponibles.Count > 0)
+            {
+                foreach (var promo in Model.PromocionesDisponibles.Take(4))
+                {
+                    <div class="border rounded-3 p-3 mb-2">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <strong>@promo.Nombre</strong>
+                            <span class="badge text-bg-success">@promo.EtiquetaDescuento</span>
+                        </div>
+                        @if (promo.EsPersonalizada)
+                        {
+                            <div class="small text-primary fw-semibold mt-1">Beneficio exclusivo asignado</div>
+                        }
+                        <div class="small text-muted mt-1">Válida hasta @promo.FechaFin.ToString("dd/MM/yyyy")</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="text-muted mb-0">No hay promociones activas disponibles en este momento.</p>
+            }
+        </section>
+    </div>
+</div>

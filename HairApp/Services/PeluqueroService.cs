@@ -224,6 +224,51 @@ namespace HairApp.Services
 
         public Task<List<Peluquero>> ObtenerActivosAsync() => ObtenerTodosAsync(true);
 
+        public async Task<List<LandingProfesionalVm>> ObtenerProfesionalesPublicosAsync()
+        {
+            var filas = await _context.Peluqueros
+                .AsNoTracking()
+                .Where(p => p.Usuario != null && p.Usuario.Estado == EstadosRegistro.Activo)
+                .OrderBy(p => p.Usuario!.Nombre)
+                .ThenBy(p => p.Usuario!.Apellido)
+                .ThenBy(p => p.Id)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Usuario!.Nombre,
+                    p.Usuario.Apellido,
+                    p.Descripcion,
+                    p.Usuario.FotoPerfil,
+                    Servicios = p.PeluqueroServicios!
+                        .Where(ps => ps.Servicio != null && ps.Servicio.Estado == EstadosRegistro.Activo)
+                        .OrderBy(ps => ps.Servicio!.Nombre)
+                        .Select(ps => ps.Servicio!.Nombre)
+                        .ToList()
+                })
+                .ToListAsync();
+
+            return filas.Select(f =>
+            {
+                var nom = (f.Nombre ?? string.Empty).Trim();
+                var ape = (f.Apellido ?? string.Empty).Trim();
+                var ini1 = nom.Length > 0 ? nom[..1].ToUpperInvariant() : string.Empty;
+                var ini2 = ape.Length > 0 ? ape[..1].ToUpperInvariant() : string.Empty;
+                var iniciales = string.IsNullOrEmpty(ini1 + ini2) ? "HP" : ini1 + ini2;
+
+                return new LandingProfesionalVm
+                {
+                    IdPeluquero = f.Id,
+                    Nombre = nom,
+                    Apellido = ape,
+                    NombreCompleto = $"{nom} {ape}".Trim(),
+                    Iniciales = iniciales,
+                    Descripcion = string.IsNullOrWhiteSpace(f.Descripcion) ? null : f.Descripcion.Trim(),
+                    FotoPerfil = f.FotoPerfil,
+                    ServiciosActivos = f.Servicios.Distinct().ToList()
+                };
+            }).ToList();
+        }
+
         public async Task<Peluquero?> ObtenerPorIdAsync(int id) =>
             await ConUsuario().FirstOrDefaultAsync(p => p.Id == id);
 

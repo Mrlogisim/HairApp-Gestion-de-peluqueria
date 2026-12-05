@@ -59,6 +59,9 @@ namespace HairApp.Areas.Identity.Pages.Account
         [TempData]
         public string ErrorMessage { get; set; }
 
+        public bool CorreoNoConfirmado { get; set; }
+        public string EmailPendienteConfirmacion { get; set; }
+
         /// <summary>
         ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
         ///     directly from your code. This API may change or be removed in future releases.
@@ -91,6 +94,40 @@ namespace HairApp.Areas.Identity.Pages.Account
             public bool RememberMe { get; set; }
         }
 
+        private string NormalizarReturnUrl(string returnUrl)
+        {
+            var raiz = Url.Content("~/");
+            if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))
+                return raiz;
+
+            return returnUrl;
+        }
+
+        private static bool EsRutaAdministrativaInterna(string returnUrl)
+        {
+            if (string.IsNullOrWhiteSpace(returnUrl))
+                return false;
+
+            string[] prefijosInternos =
+            [
+                "/Home/Index",
+                "/Home/Privacy",
+                "/Turnos",
+                "/Clientes",
+                "/Peluqueros",
+                "/Servicios",
+                "/Promociones",
+                "/Insumos",
+                "/Equipamientos",
+                "/TiposEquipamiento",
+                "/Reportes",
+                "/Auditoria"
+            ];
+
+            return prefijosInternos.Any(p =>
+                returnUrl.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        }
+
         public async Task OnGetAsync(string returnUrl = null)
         {
             if (!string.IsNullOrEmpty(ErrorMessage))
@@ -98,7 +135,7 @@ namespace HairApp.Areas.Identity.Pages.Account
                 ModelState.AddModelError(string.Empty, ErrorMessage);
             }
 
-            returnUrl ??= Url.Content("~/");
+            returnUrl = NormalizarReturnUrl(returnUrl);
 
             // Clear the existing external cookie to ensure a clean login process
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
@@ -110,7 +147,7 @@ namespace HairApp.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
-            returnUrl ??= Url.Content("~/");
+            returnUrl = NormalizarReturnUrl(returnUrl);
 
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
@@ -123,6 +160,10 @@ namespace HairApp.Areas.Identity.Pages.Account
                 Usuario usuario = null;
                 bool esPeluquero = false;
                 bool esCliente = false;
+                bool tienePerfilCliente = false;
+                bool tieneRolClienteIdentity = false;
+                int idClienteVinculado = 0;
+
                 if (db != null && !string.IsNullOrEmpty(emailNorm))
                 {
                     usuario = await db.Usuarios
@@ -139,19 +180,75 @@ namespace HairApp.Areas.Identity.Pages.Account
                         esPeluquero = rolEsPeluquero || tienePerfilPeluquero;
 
                         var rolEsCliente = string.Equals(usuario.Rol?.Name, NombresRol.Cliente, StringComparison.OrdinalIgnoreCase);
-                        var tienePerfilCliente = await db.Clientes.AsNoTracking().AnyAsync(c => c.IdUsuario == usuario.Id);
+                        idClienteVinculado = await db.Clientes.AsNoTracking()
+                            .Where(c => c.IdUsuario == usuario.Id)
+                            .Select(c => c.Id)
+                            .FirstOrDefaultAsync();
+                        tienePerfilCliente = idClienteVinculado > 0;
                         esCliente = rolEsCliente || tienePerfilCliente;
+
+                        if (esCliente)
+                        {
+                            tieneRolClienteIdentity = await db.UserRoles
+                                .AsNoTracking()
+                                .Join(db.Roles.AsNoTracking(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
+                                .AnyAsync(x => x.UserId == usuario.Id && x.Name != null && x.Name.ToLower() == NombresRol.Cliente.ToLower());
+                        }
                     }
                 }
 
-                // Bloqueo en Login para cuentas web inactivas de Peluquero o Cliente.
+                // Bloqueo en Login para cuentas web inactivas de Peluquero o Cliente (con verificación de restablecimiento voluntario para Cliente).
                 if ((esPeluquero || esCliente) &&
                     usuario != null &&
                     !string.IsNullOrEmpty(usuario.PasswordHash) &&
                     !string.Equals(usuario.Estado, EstadosRegistro.Activo, StringComparison.OrdinalIgnoreCase))
                 {
-                    var entidadBloqueada = esPeluquero ? "Peluquero" : "Cliente";
+                    if (!esPeluquero && esCliente)
+                    {
+                        var checkInact = await _signInManager.CheckPasswordSignInAsync(usuario, Input.Password, lockoutOnFailure: true);
+                        if (checkInact.IsLockedOut)
+                        {
+                            return RedirectToPage("./Lockout");
+                        }
 
+                        if (!checkInact.Succeeded)
+                        {
+                            ModelState.AddModelError(string.Empty, "Correo electrónico o contraseña incorrectos.");
+                            return Page();
+                        }
+
+                        var cuentaAud = HttpContext?.RequestServices.GetService<CuentaClienteAuditoriaService>();
+                        var cuentaSvc = HttpContext?.RequestServices.GetService<AutogestionCuentaService>();
+                        if (cuentaAud != null && cuentaSvc != null)
+                        {
+                            var elig = await cuentaAud.EvaluarElegibilidadRestablecimientoAsync(usuario.Id, idClienteVinculado);
+                            if (elig.Elegible)
+                            {
+                                var token = cuentaSvc.GenerarTokenRestablecimiento(usuario.Id, usuario.SecurityStamp ?? string.Empty);
+                                return RedirectToPage("./RestablecerCuenta", new { token, returnUrl });
+                            }
+
+                            cuentaAud.AgregarEventoSinGuardar(
+                                usuario.Id,
+                                AccionesAuditoriaCuenta.IntentoRestablecimientoRechazado,
+                                new EventoCicloVidaCuentaPayload
+                                {
+                                    IdUsuarioAfectado = usuario.Id,
+                                    IdClienteAfectado = idClienteVinculado,
+                                    EstadoAnterior = EstadosRegistro.Inactivo,
+                                    EstadoNuevo = EstadosRegistro.Inactivo,
+                                    Motivo = elig.MotivoRechazo,
+                                    Origen = "Login"
+                                },
+                                ResultadosAuditoria.Error);
+                            await db!.SaveChangesAsync();
+
+                            ModelState.AddModelError(string.Empty, $"Su cuenta se encuentra inactiva. {elig.MotivoRechazo}");
+                            return Page();
+                        }
+                    }
+
+                    var entidadBloqueada = esPeluquero ? "Peluquero" : "Cliente";
                     if (auditoria != null)
                     {
                         await auditoria.RegistrarAsync(
@@ -165,6 +262,31 @@ namespace HairApp.Areas.Identity.Pages.Account
                     return Page();
                 }
 
+                // Cliente activo sin confirmación de correo: validar credenciales primero para no revelar existencia sin contraseña válida
+                if (!esPeluquero &&
+                    esCliente &&
+                    usuario != null &&
+                    !string.IsNullOrEmpty(usuario.PasswordHash) &&
+                    !usuario.EmailConfirmed)
+                {
+                    var checkMail = await _signInManager.CheckPasswordSignInAsync(usuario, Input.Password, lockoutOnFailure: true);
+                    if (checkMail.IsLockedOut)
+                    {
+                        return RedirectToPage("./Lockout");
+                    }
+
+                    if (checkMail.Succeeded)
+                    {
+                        CorreoNoConfirmado = true;
+                        EmailPendienteConfirmacion = usuario.Email;
+                        ModelState.AddModelError(string.Empty, "Debés confirmar tu correo electrónico antes de iniciar sesión en el portal de clientes.");
+                        return Page();
+                    }
+
+                    ModelState.AddModelError(string.Empty, "Correo electrónico o contraseña incorrectos.");
+                    return Page();
+                }
+
                 // This doesn't count login failures towards account lockout
                 // To enable password failures to trigger account lockout, set lockoutOnFailure: true
                 var loginUserName = usuario?.UserName ?? Input.Email.Trim();
@@ -172,6 +294,11 @@ namespace HairApp.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");
+                    var esRaiz = string.IsNullOrWhiteSpace(returnUrl) ||
+                                 returnUrl == "/" ||
+                                 returnUrl == "~/" ||
+                                 string.Equals(returnUrl, Url.Content("~/"), StringComparison.OrdinalIgnoreCase);
+
                     if (esPeluquero && usuario != null)
                     {
                         if (auditoria != null)
@@ -184,14 +311,43 @@ namespace HairApp.Areas.Identity.Pages.Account
                                 $"Inicio de sesión de peluquero (Usuario #{usuario.Id}).");
                         }
 
-                        var esRaiz = string.IsNullOrWhiteSpace(returnUrl) ||
-                                     returnUrl == "/" ||
-                                     returnUrl == "~/" ||
-                                     string.Equals(returnUrl, Url.Content("~/"), StringComparison.OrdinalIgnoreCase);
                         if (esRaiz)
                         {
                             return LocalRedirect("/Peluqueros/MiPerfil");
                         }
+                    }
+                    else if (esCliente && usuario != null)
+                    {
+                        if (auditoria != null)
+                        {
+                            await auditoria.RegistrarAsync(
+                                usuario.Id,
+                                "InicioSesion",
+                                "Cliente",
+                                ResultadosAuditoria.Exito,
+                                $"Inicio de sesión de cliente (Usuario #{usuario.Id}).");
+                        }
+
+                        var cuentaConsistente = tienePerfilCliente && tieneRolClienteIdentity;
+                        if (cuentaConsistente)
+                        {
+                            if (esRaiz || EsRutaAdministrativaInterna(returnUrl))
+                            {
+                                return LocalRedirect("/Autogestion");
+                            }
+                        }
+                        else
+                        {
+                            TempData["LandingInfo"] = "Tu cuenta de cliente requiere regularización en administración para habilitar el portal de autogestión.";
+                            if (esRaiz || EsRutaAdministrativaInterna(returnUrl) || returnUrl.StartsWith("/Autogestion", StringComparison.OrdinalIgnoreCase))
+                            {
+                                return LocalRedirect(Url.Content("~/"));
+                            }
+                        }
+                    }
+                    else if (esRaiz)
+                    {
+                        return LocalRedirect("/Home/Index");
                     }
 
                     return LocalRedirect(returnUrl);

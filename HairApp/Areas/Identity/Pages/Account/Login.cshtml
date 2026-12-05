@@ -66,6 +66,14 @@
         <form id="account" method="post" novalidate>
             <div asp-validation-summary="ModelOnly" class="auth-validation-summary" role="alert"></div>
 
+            @if (Model.CorreoNoConfirmado)
+            {
+                <div class="alert alert-warning small mb-3" role="status">
+                    ¿No recibiste el enlace?
+                    <a asp-page="./ResendEmailConfirmation" class="fw-semibold">Reenviar confirmación de correo</a>.
+                </div>
+            }
+
             <div class="auth-field">
                 <label asp-for="Input.Email" class="auth-label">Correo electrónico</label>
                 <div class="auth-input-group">
@@ -124,6 +132,11 @@
                 </p>
                 <p>
                     <a id="resend-confirmation" asp-page="./ResendEmailConfirmation" class="auth-link">Reenviar correo de confirmación</a>
+                </p>
+                <p class="mt-2 mb-0">
+                    <a asp-controller="Landing" asp-action="Index" asp-area="" class="auth-link">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a la página principal
+                    </a>
                 </p>
             </div>
         </form>

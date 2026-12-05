@@ -1,0 +1,14 @@
+@model HairApp.Models.ViewModels.AutogestionReservaPaginaVm
+@{
+    ViewData["Title"] = "Reservar Turno";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<form asp-action="ReservarTurno" method="post">
+    @Html.AntiForgeryToken()
+    <partial name="_TurnoClienteForm" model="Model" />
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

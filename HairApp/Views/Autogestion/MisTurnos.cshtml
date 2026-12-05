@@ -1,0 +1,145 @@
+@model HairApp.Models.ViewModels.AutogestionMisTurnosVm
+@using HairApp.Models
+@{
+    ViewData["Title"] = "Mis Turnos";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<section class="cli-card mb-4">
+    <div class="cli-card-header">
+        <div>
+            <h2 class="cli-card-title"><i class="bi bi-funnel me-2 text-primary"></i>Filtrar mis turnos</h2>
+        </div>
+        <a asp-action="ReservarTurno" class="btn btn-sm cli-btn cli-btn-primary">
+            <i class="bi bi-plus-circle"></i> Reservar nuevo turno
+        </a>
+    </div>
+
+    <form method="get" asp-action="MisTurnos" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Buscar</label>
+            <input name="Search" value="@Model.Filtro.Search" class="form-control form-control-sm" placeholder="Servicio, profesional..." />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Estado</label>
+            <select name="Estado" class="form-select form-select-sm">
+                <option value="" selected="@(string.IsNullOrEmpty(Model.Filtro.Estado))">Todos</option>
+                <option value="@EstadosTurno.Reservado" selected="@(Model.Filtro.Estado == EstadosTurno.Reservado)">Reservado</option>
+                <option value="@EstadosTurno.Confirmado" selected="@(Model.Filtro.Estado == EstadosTurno.Confirmado)">Confirmado</option>
+                <option value="@EstadosTurno.EnProceso" selected="@(Model.Filtro.Estado == EstadosTurno.EnProceso)">En Proceso</option>
+                <option value="@EstadosTurno.Concluido" selected="@(Model.Filtro.Estado == EstadosTurno.Concluido)">Concluido</option>
+                <option value="@EstadosTurno.ConcluidoConTardanza" selected="@(Model.Filtro.Estado == EstadosTurno.ConcluidoConTardanza)">Concluido con tardanza</option>
+                <option value="@EstadosTurno.Cancelado" selected="@(Model.Filtro.Estado == EstadosTurno.Cancelado)">Cancelado</option>
+                <option value="@EstadosTurno.Ausente" selected="@(Model.Filtro.Estado == EstadosTurno.Ausente)">Ausente</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Desde</label>
+            <input name="FechaDesde" type="date" value="@(Model.Filtro.FechaDesde?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Hasta</label>
+            <input name="FechaHasta" type="date" value="@(Model.Filtro.FechaHasta?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm cli-btn cli-btn-primary flex-grow-1">Aplicar</button>
+            <a asp-action="MisTurnos" class="btn btn-sm btn-outline-secondary cli-btn">Limpiar</a>
+        </div>
+    </form>
+</section>
+
+<section class="cli-card">
+    <div class="cli-card-header">
+        <h2 class="cli-card-title">Resultados (@Model.TotalRegistros)</h2>
+        <a asp-action="Calendario" class="btn btn-sm btn-outline-primary cli-btn">
+            <i class="bi bi-calendar3"></i> Vista calendario
+        </a>
+    </div>
+
+    @if (Model.TurnosListado.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Fecha y hora</th>
+                        <th>Servicios</th>
+                        <th>Profesional(es)</th>
+                        <th>Estado</th>
+                        <th class="text-end">Importe</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.TurnosListado)
+                    {
+                        var badgeCls = $"cli-badge-{item.Estado.ToLowerInvariant().Replace(" ", "")}";
+                        <tr>
+                            <td class="fw-semibold text-muted">#@item.IdTurno</td>
+                            <td>
+                                <div class="fw-semibold">@item.Fecha.ToString("dd/MM/yyyy")</div>
+                                <div class="small text-muted">@item.HoraInicio.ToString("HH:mm") - @item.HoraFin.ToString("HH:mm") hs</div>
+                            </td>
+                            <td>@string.Join(", ", item.Servicios)</td>
+                            <td>@string.Join(", ", item.Profesionales)</td>
+                            <td><span class="cli-badge @badgeCls">@item.Estado</span></td>
+                            <td class="text-end">
+                                <div class="fw-bold">$@item.ImporteTotal.ToString("N2")</div>
+                                <div class="small text-muted">@(item.TieneVentaRegistrada ? "Definitivo" : "Estimado")</div>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                    <a asp-action="DetalleTurno" asp-route-id="@item.IdTurno" class="btn btn-sm btn-outline-primary">Detalle</a>
+                                    @if (item.PuedeModificar)
+                                    {
+                                        <a asp-action="ModificarTurno" asp-route-id="@item.IdTurno" class="btn btn-sm btn-outline-secondary">Editar</a>
+                                    }
+                                    @if (item.PuedeResenar)
+                                    {
+                                        <a asp-action="MisResenas" asp-route-idTurno="@item.IdTurno" class="btn btn-sm btn-warning">Reseñar</a>
+                                    }
+                                    @if (item.PuedeCancelar)
+                                    {
+                                        <form asp-action="CancelarTurno" asp-route-id="@item.IdTurno" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="returnUrl" value="@Url.Action("MisTurnos", "Autogestion")" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Cancelar</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav aria-label="Paginación de turnos" class="mt-3">
+                <ul class="pagination pagination-sm justify-content-end mb-0">
+                    @for (var p = 1; p <= Model.TotalPaginas; p++)
+                    {
+                        <li class="page-item @(p == Model.Pagina ? "active" : "")">
+                            <a class="page-link"
+                               asp-action="MisTurnos"
+                               asp-route-Pagina="@p"
+                               asp-route-Search="@Model.Filtro.Search"
+                               asp-route-Estado="@Model.Filtro.Estado"
+                               asp-route-FechaDesde="@Model.Filtro.FechaDesde?.ToString("yyyy-MM-dd")"
+                               asp-route-FechaHasta="@Model.Filtro.FechaHasta?.ToString("yyyy-MM-dd")">@p</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    }
+    else
+    {
+        <div class="text-center py-4 text-muted">
+            <p class="mb-2">No encontramos turnos que coincidan con tu búsqueda.</p>
+            <a asp-action="ReservarTurno" class="btn btn-sm cli-btn cli-btn-primary">Reservar un turno</a>
+        </div>
+    }
+</section>

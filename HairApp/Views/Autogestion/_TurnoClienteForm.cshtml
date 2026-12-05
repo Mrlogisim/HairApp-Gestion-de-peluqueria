@@ -1,0 +1,173 @@
+@model HairApp.Models.ViewModels.AutogestionReservaPaginaVm
+@{
+    var prefix = Model.EsEdicion ? "InputEditar" : "InputCrear";
+    var fechaVal = Model.EsEdicion ? Model.InputEditar.Fecha : Model.InputCrear.Fecha;
+    var horaVal = Model.EsEdicion ? Model.InputEditar.HoraInicio : Model.InputCrear.HoraInicio;
+    var promoSel = Model.EsEdicion ? Model.InputEditar.IdPromocionSeleccionada : Model.InputCrear.IdPromocionSeleccionada;
+    var obsVal = Model.EsEdicion ? Model.InputEditar.Observacion : Model.InputCrear.Observacion;
+    var asignacionesInit = Model.EsEdicion ? Model.InputEditar.Asignaciones : Model.InputCrear.Asignaciones;
+    var hoyIso = DateOnly.FromDateTime(HairApp.Services.AgendaPeluqueroService.ConvertirUtcASalonLocal(DateTime.UtcNow)).ToString("yyyy-MM-dd");
+}
+
+<div id="cliBookingRoot"
+     data-prefix="@prefix"
+     data-turno-excluir="@(Model.EsEdicion ? Model.IdTurnoEditar : 0)"
+     data-url-catalogo="@Url.Action("CatalogoServiciosDisponibilidad", "Autogestion")"
+     data-url-horarios="@Url.Action("HorariosDisponibles", "Autogestion")"
+     data-url-simular="@Url.Action("SimularReserva", "Autogestion")">
+
+    @if (Model.EsEdicion)
+    {
+        <input type="hidden" name="InputEditar.IdTurno" value="@Model.IdTurnoEditar" />
+    }
+
+    <div id="cliAsignacionesHidden">
+        @for (var i = 0; i < asignacionesInit.Count; i++)
+        {
+            <input type="hidden" name="@($"{prefix}.Asignaciones[{i}].IdServicio")" value="@asignacionesInit[i].IdServicio" />
+            <input type="hidden" name="@($"{prefix}.Asignaciones[{i}].IdPeluquero")" value="@asignacionesInit[i].IdPeluquero" />
+            <span class="d-none" data-init-asig-servicio="@asignacionesInit[i].IdServicio" data-init-asig-peluquero="@asignacionesInit[i].IdPeluquero"></span>
+        }
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+            <div id="cliAlertasSimulacion"></div>
+
+            <section class="cli-card mb-4">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title">1. Elegí fecha y servicios</h2>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label for="cliFechaTurno" class="form-label fw-semibold">Fecha del turno</label>
+                        <input id="cliFechaTurno"
+                               name="@($"{prefix}.Fecha")"
+                               type="date"
+                               min="@hoyIso"
+                               value="@fechaVal.ToString("yyyy-MM-dd")"
+                               class="form-control"
+                               required />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="cliHoraTurno" class="form-label fw-semibold">Hora de inicio</label>
+                        <input id="cliHoraTurno"
+                               name="@($"{prefix}.HoraInicio")"
+                               type="time"
+                               value="@(Model.TieneHoraInicioDefinida || horaVal != default ? horaVal.ToString("HH:mm") : "")"
+                               class="form-control"
+                               required />
+                    </div>
+                </div>
+
+                <div id="cliServiciosCatalogo" class="row g-3">
+                    @if (Model.CatalogoInicial != null)
+                    {
+                        foreach (var srv in Model.CatalogoInicial.Servicios)
+                        {
+                            var isSel = asignacionesInit.Any(a => a.IdServicio == srv.IdServicio);
+                            <div class="col-md-6">
+                                <div class="cli-srv-card h-100 @(isSel ? "is-selected" : "")">
+                                    <div class="fw-bold">@srv.Nombre</div>
+                                    <div class="small text-muted">@srv.Duracion min &middot; $@srv.Precio.ToString("N2")</div>
+                                    <div class="small mt-1">@srv.EtiquetaDisponibilidad</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </section>
+
+            <section class="cli-card mb-4">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title">2. Horarios disponibles</h2>
+                </div>
+                <div id="cliHorariosContainer">
+                    <div class="text-muted small">Elegí tus servicios y profesionales para ver los turnos libres del día.</div>
+                </div>
+            </section>
+
+            <section class="cli-card">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title">3. Promoción y observaciones</h2>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="cliPromoSelect" class="form-label fw-semibold">Promoción aplicable (opcional)</label>
+                        <select id="cliPromoSelect" name="@($"{prefix}.IdPromocionSeleccionada")" class="form-select">
+                            <option value="">Sin promoción aplicada</option>
+                            @if (Model.SimulacionInicial?.EvaluacionPromociones != null)
+                            {
+                                foreach (var p in Model.SimulacionInicial.EvaluacionPromociones.PromocionesAplicables)
+                                {
+                                    <option value="@p.IdPromocion" selected="@(promoSel == p.IdPromocion)">
+                                        @p.NombrePromocion (-$@p.ImporteDescuento.ToString("N2"))
+                                    </option>
+                                }
+                            }
+                            else if (promoSel.HasValue)
+                            {
+                                <option value="@promoSel.Value" selected>Promoción #@promoSel.Value</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="cliObsTurno" class="form-label fw-semibold">Observaciones para el profesional (opcional)</label>
+                        <textarea id="cliObsTurno"
+                                  name="@($"{prefix}.Observacion")"
+                                  rows="2"
+                                  maxlength="1000"
+                                  class="form-control"
+                                  placeholder="Aclaraciones o preferencias para tu atención...">@obsVal</textarea>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="cli-summary-box">
+                <h2 class="h6 fw-bold text-uppercase text-primary mb-3">Resumen de tu reserva</h2>
+
+                <div id="cliResumenSimulacion" class="mb-3">
+                    @if (Model.SimulacionInicial != null)
+                    {
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Duración total estimada</span>
+                            <strong>@Model.SimulacionInicial.DuracionTotalMinutos min</strong>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="text-muted">Subtotal servicios</span>
+                            <span>$@Model.SimulacionInicial.Subtotal.ToString("N2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between small mb-2">
+                            <span class="text-muted">Descuento promoción</span>
+                            <span class="text-success fw-semibold">-$@Model.SimulacionInicial.Descuento.ToString("N2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                            <span class="fw-bold">Total estimado</span>
+                            <span class="fs-5 fw-bold text-primary">$@Model.SimulacionInicial.TotalEstimado.ToString("N2")</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-muted small">Seleccioná servicios, profesional y horario para calcular duración e importe estimado.</div>
+                    }
+                </div>
+
+                <div class="small text-muted mb-3">
+                    <i class="bi bi-info-circle me-1"></i>
+                    El precio final se liquida al concluir tu atención en el salón.
+                </div>
+
+                <button id="cliBtnConfirmarTurno" type="submit" class="btn cli-btn cli-btn-primary w-100 py-2">
+                    <i class="bi bi-check2-circle"></i>
+                    <span>@(Model.EsEdicion ? "Guardar modificaciones" : "Confirmar reserva")</span>
+                </button>
+                <a asp-action="MisTurnos" class="btn btn-outline-secondary w-100 mt-2 cli-btn">Cancelar</a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,124 @@
+@model HairApp.Models.ViewModels.MisResenasPaginaVm
+@{
+    ViewData["Title"] = "Mis Reseñas";
+    Layout = "~/Views/Shared/_ClienteLayout.cshtml";
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <section class="cli-card">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title"><i class="bi bi-star-fill me-2 text-warning"></i>Calificar una visita</h2>
+            </div>
+
+            @if (Model.PendientesResena.Count > 0)
+            {
+                <form asp-action="CrearResena" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Input.IdTurno" class="form-label fw-semibold">Turno concluido</label>
+                        <select asp-for="Input.IdTurno" class="form-select">
+                            @foreach (var p in Model.PendientesResena)
+                            {
+                                <option value="@p.IdTurno">
+                                    #@p.IdTurno &middot; @p.Fecha.ToString("dd/MM/yyyy") &middot; @string.Join(", ", p.Servicios) (hasta @p.FechaLimiteResenaLocal?.ToString("dd/MM/yyyy"))
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="Input.IdTurno" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold d-block">Calificación</label>
+                        <input id="cliCalificacionInput" asp-for="Input.Calificacion" type="hidden" />
+                        <div id="cliStarPicker" class="cli-star-picker">
+                            @for (var s = 1; s <= 5; s++)
+                            {
+                                <button type="button" class="cli-star-btn @(Model.Input.Calificacion >= s ? "is-on" : "")" data-star-val="@s" aria-label="@s estrellas">
+                                    <i class="bi bi-star-fill"></i> @s
+                                </button>
+                            }
+                        </div>
+                        <span asp-validation-for="Input.Calificacion" class="text-danger small d-block mt-1"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Input.Comentario" class="form-label fw-semibold">Comentario (opcional, máx. @Model.LongitudMaximaComentario caracteres)</label>
+                        <textarea asp-for="Input.Comentario" rows="3" maxlength="@Model.LongitudMaximaComentario" class="form-control" placeholder="Contanos cómo fue tu experiencia..."></textarea>
+                        <span asp-validation-for="Input.Comentario" class="text-danger small"></span>
+                    </div>
+
+                    <button type="submit" class="btn cli-btn cli-btn-primary w-100">
+                        <i class="bi bi-send"></i> Publicar reseña
+                    </button>
+                </form>
+            }
+            else
+            {
+                <p class="text-muted mb-0">
+                    No tenés turnos finalizados dentro de los últimos @Model.DiasParaResenar días disponibles para calificar.
+                </p>
+            }
+        </section>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="cli-card mb-4">
+            <div class="cli-card-header">
+                <h2 class="cli-card-title">Reseñas enviadas (@Model.Realizadas.Count)</h2>
+            </div>
+
+            @if (Model.Realizadas.Count > 0)
+            {
+                foreach (var r in Model.Realizadas)
+                {
+                    <article class="border rounded-3 p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong>Turno #@r.IdTurno &middot; @r.FechaTurno.ToString("dd/MM/yyyy")</strong>
+                            <span class="text-warning fw-bold">
+                                @for (var i = 1; i <= 5; i++)
+                                {
+                                    <i class="bi @(i <= r.Calificacion ? "bi-star-fill" : "bi-star")"></i>
+                                }
+                                <span class="text-dark ms-1 small">@r.Calificacion/5</span>
+                            </span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            @string.Join(", ", r.Servicios) &middot; @string.Join(", ", r.Profesionales)
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(r.Comentario))
+                        {
+                            <p class="mb-0">@r.Comentario</p>
+                        }
+                    </article>
+                }
+            }
+            else
+            {
+                <p class="text-muted mb-0">Todavía no enviaste reseñas.</p>
+            }
+        </section>
+
+        @if (Model.ConcluidosNoElegibles.Count > 0)
+        {
+            <section class="cli-card">
+                <div class="cli-card-header">
+                    <h2 class="cli-card-title">Turnos concluidos no habilitados para reseña</h2>
+                </div>
+                @foreach (var ne in Model.ConcluidosNoElegibles)
+                {
+                    <div class="border-bottom py-2 small">
+                        <strong>Turno #@ne.IdTurno (@ne.Fecha.ToString("dd/MM/yyyy")):</strong>
+                        <span class="text-muted">@ne.MotivoNoHabilitado</span>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

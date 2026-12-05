@@ -1,5 +1,6 @@
 using HairApp.Models;
 using HairApp.Models.ViewModels;
+using HairApp.Security;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HairApp.Controllers
 {
     [Authorize]
+    [SoloPersonalInterno]
     public class PromocionesController : Controller
     {
         private readonly PromocionService _promocionService;

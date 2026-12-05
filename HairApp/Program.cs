@@ -1,12 +1,14 @@
 using System.Security.Claims;
 using HairApp.Data;
 using HairApp.Models;
+using HairApp.Models.Options;
 using HairApp.Security;
 using HairApp.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -39,6 +41,11 @@ builder.Services.AddRazorPages().AddRazorRuntimeCompilation();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.Configure<AutogestionClientesOptions>(
+    builder.Configuration.GetSection(AutogestionClientesOptions.SectionName));
+builder.Services.Configure<SmtpOptions>(
+    builder.Configuration.GetSection(SmtpOptions.SectionName));
+
 // Configurar Identity (usuarios, roles, etc.)
 // Identity unificado: Usuario (IdentityUser<int>) y Rol (IdentityRole<int>) del modelo oficial 2026
 builder.Services.AddDefaultIdentity<Usuario>(options =>
@@ -61,12 +68,15 @@ builder.Services.AddAuthorization(options =>
         policy.Requirements.Add(new GestionTurnosRequirement()));
     options.AddPolicy(PoliticasClientes.PolicyGestionClientes, policy =>
         policy.Requirements.Add(new GestionClientesRequirement()));
+    options.AddPolicy(PoliticasAutogestion.PolicyAutogestionCliente, policy =>
+        policy.Requirements.Add(new AutogestionClienteRequirement()));
 });
 builder.Services.AddScoped<IAuthorizationHandler, GestionInventarioHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionPeluquerosHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, PerfilPeluqueroHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionTurnosHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, GestionClientesHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, AutogestionClienteHandler>();
 
 // Agregar soporte para controladores con vistas
 builder.Services.AddControllersWithViews();
@@ -87,6 +97,14 @@ builder.Services.AddScoped<PromocionService>();
 builder.Services.AddScoped<AgendaPeluqueroService>();
 builder.Services.AddScoped<PeluqueroService>();
 builder.Services.AddScoped<TurnoService>();
+builder.Services.AddScoped<LandingService>();
+builder.Services.AddScoped<SmtpEmailDeliveryService>();
+builder.Services.AddScoped<IEmailDeliveryService>(sp => sp.GetRequiredService<SmtpEmailDeliveryService>());
+builder.Services.AddScoped<IEmailSender>(sp => sp.GetRequiredService<SmtpEmailDeliveryService>());
+builder.Services.AddScoped<CuentaClienteAuditoriaService>();
+builder.Services.AddScoped<AutogestionCuentaService>();
+builder.Services.AddScoped<ResenaService>();
+builder.Services.AddScoped<AutogestionClienteService>();
 
 
 // Para que primero aparezca el login. Esto es de Identity.Application (?)
@@ -195,7 +213,7 @@ app.MapGet("/", context =>
 // Configurar rutas
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller=Landing}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 // (Opcional, si usas Razor Pages para Identity)

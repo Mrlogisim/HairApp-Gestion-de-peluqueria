@@ -108,6 +108,24 @@ namespace HairApp.Services
                 .ToListAsync();
         }
 
+        public async Task<List<LandingServicioVm>> ObtenerCatalogoPublicoAsync()
+        {
+            return await _context.Servicios
+                .AsNoTracking()
+                .Where(s => s.Estado == EstadosRegistro.Activo)
+                .OrderBy(s => s.Nombre)
+                .ThenBy(s => s.Id_servicio)
+                .Select(s => new LandingServicioVm
+                {
+                    IdServicio = s.Id_servicio,
+                    Nombre = s.Nombre,
+                    Descripcion = s.Descripcion,
+                    Precio = s.Precio,
+                    Duracion = s.Duracion
+                })
+                .ToListAsync();
+        }
+
         public async Task<Servicio?> ObtenerPorIdAsync(int id)
         {
             return await _context.Servicios.FirstOrDefaultAsync(i => i.Id_servicio == id);

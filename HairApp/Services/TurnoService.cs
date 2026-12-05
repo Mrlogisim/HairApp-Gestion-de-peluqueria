@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using HairApp.Data;
 using HairApp.Models;
@@ -1111,7 +1112,7 @@ namespace HairApp.Services
 
         public async Task<TurnoSimulacionResultadoVm> SimularReservaAsync(
             TurnoSimulacionRequestDto dto,
-            ActorTurnoContexto actor)
+            ActorTurnoContexto? actor = null)
         {
             var hoyLocal = HoySalonLocal();
             var resultado = new TurnoSimulacionResultadoVm();
@@ -1276,7 +1277,7 @@ namespace HairApp.Services
                 {
                     foreach (var asig in asignaciones)
                     {
-                        if (!actor.PuedeGestionarTodos && actor.IdPeluqueroPropio.HasValue && asig.IdPeluquero != actor.IdPeluqueroPropio.Value)
+                        if (actor != null && !actor.PuedeGestionarTodos && actor.IdPeluqueroPropio.HasValue && asig.IdPeluquero != actor.IdPeluqueroPropio.Value)
                         {
                             resultado.MensajesDisponibilidad.Add("Solo puede asignarse a sí mismo como peluquero.");
                             continue;
@@ -1340,7 +1341,8 @@ namespace HairApp.Services
                 TimeOnly? horaFinManual,
                 bool confirmarDuracionMenor,
                 List<AsignacionServicioPeluqueroDto>? asignacionesRaw,
-                ActorTurnoContexto actor)
+                ActorTurnoContexto? actor,
+                bool permitirHoraPasadaEdicion = true)
         {
             if (cantidadPersonas <= 0)
                 return (ServiceResult.Fail("La cantidad de personas debe ser al menos 1.", "CantidadPersonas"), new(), default, default, new());
@@ -1365,7 +1367,7 @@ namespace HairApp.Services
             if (asignaciones.Select(a => a.IdServicio).Distinct().Count() != asignaciones.Count)
                 return (ServiceResult.Fail("No se permite repetir un mismo servicio dentro de un mismo turno.", "Asignaciones"), new(), default, default, new());
 
-            if (!actor.PuedeGestionarTodos)
+            if (actor != null && !actor.PuedeGestionarTodos)
             {
                 if (!actor.IdPeluqueroPropio.HasValue || asignaciones.Any(a => a.IdPeluquero != actor.IdPeluqueroPropio.Value))
                 {
@@ -1434,6 +1436,9 @@ namespace HairApp.Services
             {
                 if (fecha < hoyLocal)
                     return (ServiceResult.Fail("No se puede reprogramar un turno a una fecha pasada.", "Fecha"), new(), default, default, new());
+
+                if (!permitirHoraPasadaEdicion && fecha == hoyLocal && inicioLocal < ahoraLocal.AddMinutes(-1))
+                    return (ServiceResult.Fail("No se puede reprogramar un turno a un horario pasado.", "Fecha"), new(), default, default, new());
             }
 
             return (null, serviciosDb, horaFinCalculada, horaFinEfectiva, asignaciones);
@@ -3172,6 +3177,995 @@ namespace HairApp.Services
                 .ToList();
 
             return (hoy, proximos, historial);
+        }
+
+        // ------------------------------------------------------------------
+        // Portal de Autogestión de Clientes (UC-15..UC-18, UC-22..UC-23)
+        // Reutiliza reglas de TurnoService garantizando titularidad estricta
+        // y ocultando detalles internos de inventario/terceros.
+        // ------------------------------------------------------------------
+
+        private static string SanitizarMotivoPeluqueroCliente(string? motivo)
+        {
+            if (string.IsNullOrWhiteSpace(motivo))
+                return "Profesional no disponible en el horario elegido.";
+
+            if (motivo.Contains("Sin agenda", StringComparison.OrdinalIgnoreCase) ||
+                motivo.Contains("horario laboral", StringComparison.OrdinalIgnoreCase))
+            {
+                return "El profesional no atiende en esa fecha u horario.";
+            }
+
+            if (motivo.Contains("excepci", StringComparison.OrdinalIgnoreCase) ||
+                motivo.Contains("ausenc", StringComparison.OrdinalIgnoreCase) ||
+                motivo.Contains("bloqueo", StringComparison.OrdinalIgnoreCase))
+            {
+                return "El profesional no se encuentra disponible en esa fecha u horario.";
+            }
+
+            if (motivo.Contains("supera las 23:59", StringComparison.OrdinalIgnoreCase))
+                return "La duración supera el horario de cierre del día.";
+
+            return "El profesional ya posee otro compromiso en esa franja horaria.";
+        }
+
+        private static string SanitizarMensajeDisponibilidadCliente(string msg)
+        {
+            if (msg.Contains("vigente:", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("vencido", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("stock", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("insumo", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Insumos no disponibles para realizar los servicios seleccionados en esa fecha.";
+            }
+
+            if (msg.Contains("equipamiento", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("equipo", StringComparison.OrdinalIgnoreCase))
+            {
+                return "El equipamiento requerido no está disponible en esa franja horaria.";
+            }
+
+            if (msg.Contains("El peluquero ya tiene", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("peluquero", StringComparison.OrdinalIgnoreCase) && msg.Contains("turno", StringComparison.OrdinalIgnoreCase))
+            {
+                return "El profesional ya posee otro compromiso en esa franja horaria.";
+            }
+
+            return msg;
+        }
+
+        private static string ConstruirAuditoriaTurnoClienteJson(
+            int idTurno,
+            int idCliente,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            TimeOnly horaFin,
+            int cantidadServicios,
+            decimal subtotal,
+            decimal descuento,
+            decimal totalEstimado,
+            ResultadoEvaluacionPromocionVm? promoEval,
+            string? observacion = null)
+        {
+            var payload = new
+            {
+                referencia = $"Turno #{idTurno}",
+                origen = "AutogestionCliente",
+                idTurno,
+                idCliente,
+                fecha = fecha.ToString("yyyy-MM-dd"),
+                horaInicio = horaInicio.ToString("HH:mm"),
+                horaFin = horaFin.ToString("HH:mm"),
+                cantidadServicios,
+                subtotal,
+                descuento,
+                totalEstimado,
+                idPromocion = promoEval?.IdPromocion,
+                nombrePromocion = promoEval?.NombrePromocion,
+                observacion
+            };
+
+            return JsonSerializer.Serialize(payload);
+        }
+
+        private async Task<Turno?> BuscarSolapamientoActivoClienteAsync(
+            int idCliente,
+            DateOnly fecha,
+            TimeOnly horaInicio,
+            TimeOnly horaFin,
+            int? idTurnoExcluir = null)
+        {
+            return await _context.Turnos
+                .AsNoTracking()
+                .Where(t => t.IdCliente == idCliente &&
+                            t.Fecha == fecha &&
+                            (!idTurnoExcluir.HasValue || t.Id_Turno != idTurnoExcluir.Value) &&
+                            (t.Estado == EstadosTurno.Reservado ||
+                             t.Estado == EstadosTurno.Confirmado ||
+                             t.Estado == EstadosTurno.EnProceso) &&
+                            t.Hora_Inicio < horaFin &&
+                            t.Hora_Fin > horaInicio)
+                .OrderBy(t => t.Hora_Inicio)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<CatalogoServiciosDisponibilidadVm> ConsultarCatalogoServiciosClienteAsync(
+            ServicioDisponibilidadRequestDto dto)
+        {
+            var req = new ServicioDisponibilidadRequestDto
+            {
+                Fecha = dto.Fecha,
+                HoraInicio = dto.HoraInicio,
+                HoraFinManual = null,
+                IdTurnoExcluir = dto.IdTurnoExcluir,
+                EsAtencionEspontanea = false,
+                AsignacionesSeleccionadas = dto.AsignacionesSeleccionadas ?? new List<AsignacionServicioPeluqueroDto>()
+            };
+
+            var catalogo = await ConsultarDisponibilidadServiciosAsync(req, actor: null);
+
+            foreach (var srv in catalogo.Servicios)
+            {
+                srv.TieneLotesVencidosRelevantes = false;
+                srv.EsEstimacionFuturaInsumos = false;
+
+                var motivosSanitizados = new List<string>();
+                if (!srv.InsumosOk)
+                    motivosSanitizados.Add("no hay insumos disponibles para la fecha elegida");
+                if (!srv.PeluquerosHabilitadosOk)
+                    motivosSanitizados.Add("no hay profesionales habilitados para este servicio");
+                if (srv.HorarioPeluqueroOk == false)
+                {
+                    var motivoCierre = srv.MotivosIndisponibilidad.FirstOrDefault(m => m.Contains("23:59", StringComparison.OrdinalIgnoreCase));
+                    motivosSanitizados.Add(motivoCierre ?? "no hay profesionales disponibles en el horario seleccionado");
+                }
+                if (!srv.EquipamientoOk)
+                    motivosSanitizados.Add("el equipamiento necesario no está disponible en ese horario");
+
+                srv.MotivosIndisponibilidad = motivosSanitizados.Distinct().ToList();
+                srv.MensajeIndisponibilidad = srv.MotivosIndisponibilidad.Count > 0
+                    ? $"No disponible: {string.Join("; ", srv.MotivosIndisponibilidad)}."
+                    : string.Empty;
+
+                foreach (var pel in srv.Peluqueros)
+                {
+                    if (!pel.DisponibleEnHorario)
+                        pel.MotivoNoDisponible = SanitizarMotivoPeluqueroCliente(pel.MotivoNoDisponible);
+                }
+            }
+
+            return catalogo;
+        }
+
+        public async Task<List<HorarioDisponibleSlotVm>> ObtenerHorariosDisponiblesClienteAsync(
+            DateOnly fecha,
+            IReadOnlyCollection<AsignacionServicioPeluqueroDto> asignaciones,
+            int idCliente,
+            int? idTurnoExcluir = null)
+        {
+            var ahoraLocal = AhoraSalonLocal();
+            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
+            if (fecha == default || fecha < hoyLocal)
+                return new List<HorarioDisponibleSlotVm>();
+
+            var validAsig = (asignaciones ?? Array.Empty<AsignacionServicioPeluqueroDto>())
+                .Where(a => a.IdServicio > 0 && a.IdPeluquero > 0)
+                .ToList();
+
+            if (validAsig.Count == 0 || validAsig.Select(a => a.IdServicio).Distinct().Count() != validAsig.Count)
+                return new List<HorarioDisponibleSlotVm>();
+
+            var idsServicios = validAsig.Select(a => a.IdServicio).Distinct().ToList();
+            var (_, confInsumos, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, fecha);
+            if (confInsumos.Count > 0)
+                return new List<HorarioDisponibleSlotVm>();
+
+            var slots = await ObtenerHorariosDisponiblesAsync(
+                fecha,
+                validAsig,
+                idTurnoExcluir,
+                esEspontaneo: false,
+                pasoMinutos: 15);
+
+            if (slots.Count == 0)
+                return slots;
+
+            var intervalosCliente = idCliente > 0
+                ? await _context.Turnos
+                    .AsNoTracking()
+                    .Where(t => t.IdCliente == idCliente &&
+                                t.Fecha == fecha &&
+                                (!idTurnoExcluir.HasValue || t.Id_Turno != idTurnoExcluir.Value) &&
+                                (t.Estado == EstadosTurno.Reservado ||
+                                 t.Estado == EstadosTurno.Confirmado ||
+                                 t.Estado == EstadosTurno.EnProceso))
+                    .Select(t => new { t.Hora_Inicio, t.Hora_Fin })
+                    .ToListAsync()
+                : new();
+
+            var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+
+            return slots
+                .Where(s =>
+                    (fecha > hoyLocal || s.HoraInicio > horaActual) &&
+                    !intervalosCliente.Any(i => i.Hora_Inicio < s.HoraFin && i.Hora_Fin > s.HoraInicio))
+                .ToList();
+        }
+
+        private async Task ReevaluarPromocionesReservadasEnEdicionAsync(
+            TurnoSimulacionResultadoVm resultado,
+            int idTurno,
+            int idCliente,
+            DateOnly fecha,
+            IReadOnlyCollection<int> idsServicios,
+            int? idPromocionSeleccionada)
+        {
+            if (resultado.EvaluacionPromociones == null || idsServicios.Count == 0)
+                return;
+
+            var reservadasTurno = await _context.ClientePromociones
+                .AsNoTracking()
+                .Include(cp => cp.Promocion!)
+                    .ThenInclude(p => p.PromoServicios)
+                .Where(cp => cp.IdTurno == idTurno &&
+                             cp.IdCliente == idCliente &&
+                             cp.Estado == EstadosClientePromocion.Reservada &&
+                             cp.Promocion != null &&
+                             cp.Promocion.Estado == EstadosRegistro.Activo)
+                .ToListAsync();
+
+            if (reservadasTurno.Count == 0)
+                return;
+
+            var serviciosDto = await _context.Servicios
+                .AsNoTracking()
+                .Where(s => idsServicios.Contains(s.Id_servicio) && s.Estado == EstadosRegistro.Activo)
+                .Select(s => new ServicioSolicitadoDto
+                {
+                    IdServicio = s.Id_servicio,
+                    Nombre = s.Nombre,
+                    Precio = s.Precio
+                })
+                .ToListAsync();
+
+            if (serviciosDto.Count == 0)
+                return;
+
+            foreach (var cp in reservadasTurno)
+            {
+                if (cp.Promocion == null)
+                    continue;
+
+                var reqSrv = (cp.Promocion.PromoServicios ?? Enumerable.Empty<PromoServicio>())
+                    .Select(ps => ps.IdServicio)
+                    .ToList();
+
+                var shadow = new ClientePromocion
+                {
+                    IdClientePromocion = cp.IdClientePromocion,
+                    IdPromocion = cp.IdPromocion,
+                    IdCliente = cp.IdCliente,
+                    IdTurno = null,
+                    Estado = EstadosClientePromocion.Disponible,
+                    FechaAsignacion = cp.FechaAsignacion
+                };
+
+                var eval = _promocionService.ValidarCondicionesPromocion(
+                    cp.Promocion,
+                    reqSrv,
+                    new ContextoEvaluacionPromocionDto
+                    {
+                        FechaPrestacion = fecha,
+                        ServiciosSolicitados = serviciosDto,
+                        IdCliente = idCliente,
+                        RequiereAsignacionCliente = true
+                    },
+                    shadow);
+
+                if (!eval.EsAplicable)
+                    continue;
+
+                resultado.EvaluacionPromociones.PromocionesNoAplicables
+                    .RemoveAll(p => p.IdPromocion == cp.IdPromocion);
+
+                if (!resultado.EvaluacionPromociones.PromocionesAplicables.Any(p => p.IdPromocion == cp.IdPromocion))
+                    resultado.EvaluacionPromociones.PromocionesAplicables.Add(eval);
+
+                if (idPromocionSeleccionada == cp.IdPromocion)
+                {
+                    if (!string.IsNullOrWhiteSpace(resultado.MotivoPromocionInvalidada))
+                        resultado.MensajesDisponibilidad.Remove(resultado.MotivoPromocionInvalidada);
+
+                    resultado.PromocionSeleccionadaEvaluada = eval;
+                    resultado.Descuento = eval.ImporteDescuento;
+                    resultado.TotalEstimado = eval.ImporteFinal;
+                    resultado.PromocionSeleccionadaInvalidada = false;
+                    resultado.MotivoPromocionInvalidada = null;
+                }
+            }
+        }
+
+        public async Task<TurnoSimulacionResultadoVm> SimularReservaClienteAsync(
+            TurnoSimulacionRequestDto dto,
+            int idCliente)
+        {
+            var hoyLocal = HoySalonLocal();
+            var fechaEval = dto.Fecha == default ? hoyLocal : dto.Fecha;
+            var asignacionesLimpias = (dto.Asignaciones ?? new List<AsignacionServicioPeluqueroDto>())
+                .Where(a => a.IdServicio > 0)
+                .ToList();
+
+            var req = new TurnoSimulacionRequestDto
+            {
+                IdClienteExistente = idCliente > 0 ? idCliente : null,
+                IdTurnoExcluir = dto.IdTurnoExcluir,
+                IdPromocionSeleccionada = dto.IdPromocionSeleccionada,
+                Fecha = fechaEval,
+                HoraInicio = dto.HoraInicio,
+                HoraFinManual = null,
+                EsAtencionEspontanea = false,
+                Asignaciones = asignacionesLimpias
+            };
+
+            var resultado = await SimularReservaAsync(req, actor: null);
+
+            if (dto.IdTurnoExcluir.HasValue && dto.IdTurnoExcluir.Value > 0 && idCliente > 0)
+            {
+                var idsServicios = asignacionesLimpias.Select(a => a.IdServicio).Distinct().ToList();
+                await ReevaluarPromocionesReservadasEnEdicionAsync(
+                    resultado,
+                    dto.IdTurnoExcluir.Value,
+                    idCliente,
+                    fechaEval,
+                    idsServicios,
+                    dto.IdPromocionSeleccionada);
+            }
+
+            resultado.EsReservaFutura = fechaEval > hoyLocal;
+
+            var ahoraLocal = AhoraSalonLocal();
+            var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+            if (fechaEval < hoyLocal || (fechaEval == hoyLocal && dto.HoraInicio.HasValue && dto.HoraInicio.Value <= horaActual))
+            {
+                resultado.MensajesDisponibilidad.Add("Solo podés seleccionar fechas y horarios posteriores al momento actual.");
+            }
+
+            if (!resultado.StockInsumosSuficiente)
+            {
+                resultado.ConflictosInsumos = new List<string>
+                {
+                    "Los insumos necesarios no cuentan con disponibilidad suficiente para la fecha seleccionada."
+                };
+                resultado.MensajesDisponibilidad.Add("Uno o más servicios seleccionados no están disponibles por falta de insumos.");
+            }
+            else
+            {
+                resultado.ConflictosInsumos = new List<string>();
+            }
+
+            if (resultado.ConflictosEquipamiento.Count > 0)
+            {
+                resultado.ConflictosEquipamiento = new List<string>
+                {
+                    "El equipamiento necesario no se encuentra disponible en ese horario."
+                };
+            }
+
+            if (idCliente > 0 &&
+                dto.HoraInicio.HasValue &&
+                resultado.HoraFinEfectiva.HasValue &&
+                resultado.HoraFinEfectiva.Value > dto.HoraInicio.Value)
+            {
+                var solapamiento = await BuscarSolapamientoActivoClienteAsync(
+                    idCliente,
+                    fechaEval,
+                    dto.HoraInicio.Value,
+                    resultado.HoraFinEfectiva.Value,
+                    dto.IdTurnoExcluir);
+
+                if (solapamiento != null)
+                {
+                    resultado.MensajesDisponibilidad.Add(
+                        $"Ya tenés otro turno activo reservado ({solapamiento.Hora_Inicio:HH:mm} - {solapamiento.Hora_Fin:HH:mm}) que se superpone con este horario.");
+                }
+            }
+
+            // Ocultar información interna de inventario, stock exacto, vencimientos y equipamiento al cliente
+            resultado.InsumosRequeridos.Clear();
+            resultado.AdvertenciasInsumos.Clear();
+            resultado.EquipamientosRequeridos.Clear();
+            resultado.PromocionesPendientesCliente.Clear();
+            resultado.MensajesDisponibilidad = resultado.MensajesDisponibilidad
+                .Select(SanitizarMensajeDisponibilidadCliente)
+                .Distinct()
+                .ToList();
+
+            resultado.Valido = dto.HoraInicio.HasValue &&
+                               resultado.HoraFinEfectiva.HasValue &&
+                               resultado.HoraFinEfectiva.Value > dto.HoraInicio.Value &&
+                               resultado.StockInsumosSuficiente &&
+                               !resultado.PromocionSeleccionadaInvalidada &&
+                               resultado.MensajesDisponibilidad.Count == 0 &&
+                               resultado.ConflictosEquipamiento.Count == 0;
+
+            return resultado;
+        }
+
+        public async Task<ServiceResult<Turno>> ReservarTurnoClienteAsync(
+            AutogestionReservaTurnoDto dto,
+            int idUsuarioCliente,
+            int idCliente)
+        {
+            if (idUsuarioCliente <= 0 || idCliente <= 0)
+                return ServiceResult<Turno>.Fail("No se pudo verificar la identidad del cliente autenticado.");
+
+            var clienteValido = await _context.Clientes
+                .Include(c => c.Usuario)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == idCliente &&
+                                          c.IdUsuario == idUsuarioCliente &&
+                                          c.Usuario != null &&
+                                          c.Usuario.Estado == EstadosRegistro.Activo);
+
+            if (clienteValido == null)
+                return ServiceResult<Turno>.Fail("Tu cuenta de cliente no se encuentra activa o habilitada para reservar.");
+
+            var ahoraLocal = AhoraSalonLocal();
+            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
+            var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+            if (dto.Fecha < hoyLocal || (dto.Fecha == hoyLocal && dto.HoraInicio <= horaActual))
+                return ServiceResult<Turno>.Fail("No podés reservar un turno en una fecha u horario pasado.", nameof(dto.HoraInicio));
+
+            var valid = await ValidarEntradaReservaOEdicionAsync(
+                cantidadPersonas: 1,
+                esAtencionEspontanea: false,
+                esEdicion: false,
+                dto.Fecha,
+                dto.HoraInicio,
+                horaFinManual: null,
+                confirmarDuracionMenor: false,
+                dto.Asignaciones,
+                actor: null);
+
+            if (valid.Error != null)
+                return ServiceResult<Turno>.Fail(valid.Error.Message, valid.Error.FieldErrors.Keys.FirstOrDefault());
+
+            var asignaciones = valid.AsignacionesNormalizadas;
+            var idsPeluqueros = asignaciones.Select(a => a.IdPeluquero).Distinct().ToList();
+            var idsServicios = asignaciones.Select(a => a.IdServicio).Distinct().ToList();
+            var reqEquipamiento = await CalcularRequerimientosEquipamientoTurnoAsync(asignaciones);
+
+            var lockKeys = new List<long> { ClienteService.CalcularClaveLockCliente(idCliente) };
+            lockKeys.AddRange(idsPeluqueros.Select(idP => BuildPeluqueroDiaLockKey(idP, dto.Fecha)));
+            lockKeys.AddRange(reqEquipamiento.Keys.Select(idEq => BuildEquipamientoDiaLockKey(idEq, dto.Fecha)));
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await AdquirirLocksAdvisoryAsync(lockKeys);
+
+                foreach (var asig in asignaciones)
+                {
+                    var habilitado = await _context.PeluqueroServicios
+                        .AsNoTracking()
+                        .AnyAsync(ps => ps.PeluqueroId == asig.IdPeluquero && ps.ServicioId == asig.IdServicio);
+
+                    if (!habilitado)
+                    {
+                        await tx.RollbackAsync();
+                        var srvNombre = valid.Servicios.First(s => s.Id_servicio == asig.IdServicio).Nombre;
+                        return ServiceResult<Turno>.Fail($"El profesional seleccionado no realiza el servicio '{srvNombre}'.");
+                    }
+
+                    var disp = await _agendaService.VerificarDisponibilidadEfectivaAsync(
+                        asig.IdPeluquero,
+                        dto.Fecha,
+                        dto.HoraInicio,
+                        valid.HoraFinEfectiva);
+
+                    if (!disp.EstaDisponible)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResult<Turno>.Fail(SanitizarMotivoPeluqueroCliente(disp.MotivoNoDisponible));
+                    }
+                }
+
+                var (eqOk, _, _) = await ValidarDisponibilidadEquipamientoAsync(
+                    dto.Fecha,
+                    dto.HoraInicio,
+                    valid.HoraFinEfectiva,
+                    asignaciones);
+
+                if (!eqOk)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("El equipamiento necesario no está disponible en el horario seleccionado.");
+                }
+
+                var (_, confInsumos, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServicios, dto.Fecha);
+                if (confInsumos.Count > 0)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("Uno o más servicios seleccionados no cuentan con insumos disponibles para esa fecha.");
+                }
+
+                var solapamiento = await BuscarSolapamientoActivoClienteAsync(
+                    idCliente,
+                    dto.Fecha,
+                    dto.HoraInicio,
+                    valid.HoraFinEfectiva);
+
+                if (solapamiento != null)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail(
+                        $"Ya tenés otro turno activo reservado ({solapamiento.Hora_Inicio:HH:mm} - {solapamiento.Hora_Fin:HH:mm}) en ese horario.");
+                }
+
+                ResultadoEvaluacionPromocionVm? promoEval = null;
+                ClientePromocion? clientePromoAReservar = null;
+                if (dto.IdPromocionSeleccionada.HasValue && dto.IdPromocionSeleccionada.Value > 0)
+                {
+                    var esPromoPersonalizada = await _context.ClientePromociones
+                        .AsNoTracking()
+                        .AnyAsync(cp => cp.IdPromocion == dto.IdPromocionSeleccionada.Value);
+
+                    promoEval = await _promocionService.EvaluarPromocionAsync(
+                        dto.IdPromocionSeleccionada.Value,
+                        dto.Fecha,
+                        idsServicios,
+                        idCliente,
+                        requiereAsignacionCliente: esPromoPersonalizada);
+
+                    if (promoEval == null || !promoEval.EsAplicable)
+                    {
+                        await tx.RollbackAsync();
+                        _context.ChangeTracker.Clear();
+                        return ServiceResult<Turno>.Fail(
+                            promoEval?.MotivosRechazo.FirstOrDefault() ?? "La promoción seleccionada no es válida para tu reserva.",
+                            nameof(dto.IdPromocionSeleccionada));
+                    }
+
+                    clientePromoAReservar = await BuscarClientePromocionDisponibleAsync(
+                        dto.IdPromocionSeleccionada.Value,
+                        idCliente);
+                }
+
+                var observacion = TrimOrNull(dto.Observacion);
+                var turno = new Turno
+                {
+                    IdCliente = idCliente,
+                    Fecha = dto.Fecha,
+                    Hora_Inicio = dto.HoraInicio,
+                    Hora_Fin = valid.HoraFinEfectiva,
+                    Estado = EstadosTurno.Reservado,
+                    Observacion = observacion
+                };
+
+                _context.Turnos.Add(turno);
+                await _context.SaveChangesAsync();
+
+                foreach (var asig in asignaciones)
+                {
+                    _context.TurnoDetalles.Add(new TurnoDetalles
+                    {
+                        Id_Turno = turno.Id_Turno,
+                        Id_Servicio = asig.IdServicio,
+                        Id_Peluquero = asig.IdPeluquero
+                    });
+                }
+
+                if (clientePromoAReservar != null)
+                {
+                    clientePromoAReservar.IdTurno = turno.Id_Turno;
+                    clientePromoAReservar.Estado = EstadosClientePromocion.Reservada;
+                }
+
+                var subtotal = Math.Round(valid.Servicios.Sum(s => s.Precio), 2, MidpointRounding.AwayFromZero);
+                var descuento = promoEval?.ImporteDescuento ?? 0m;
+                var totalEstimado = promoEval?.ImporteFinal ?? subtotal;
+
+                _auditoriaService.AgregarSinGuardar(
+                    idUsuarioCliente,
+                    "AltaTurnoCliente",
+                    "Turno",
+                    ResultadosAuditoria.Exito,
+                    ConstruirAuditoriaTurnoClienteJson(
+                        turno.Id_Turno,
+                        idCliente,
+                        turno.Fecha,
+                        turno.Hora_Inicio,
+                        turno.Hora_Fin,
+                        asignaciones.Count,
+                        subtotal,
+                        descuento,
+                        totalEstimado,
+                        promoEval,
+                        observacion));
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ServiceResult<Turno>.Ok(turno, $"Tu turno #{turno.Id_Turno} fue reservado correctamente para el {turno.Fecha:dd/MM/yyyy} a las {turno.Hora_Inicio:HH:mm}.");
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                return ServiceResult<Turno>.Fail("No se pudo completar la reserva del turno por un problema de disponibilidad o concurrencia.");
+            }
+        }
+
+        public async Task<ServiceResult<Turno>> ModificarTurnoClienteAsync(
+            AutogestionModificarTurnoDto dto,
+            int idUsuarioCliente,
+            int idCliente)
+        {
+            if (dto.IdTurno <= 0 || idUsuarioCliente <= 0 || idCliente <= 0)
+                return ServiceResult<Turno>.Fail("Solicitud inválida para modificar el turno.");
+
+            var ahoraLocal = AhoraSalonLocal();
+            var hoyLocal = DateOnly.FromDateTime(ahoraLocal);
+            var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+            if (dto.Fecha < hoyLocal || (dto.Fecha == hoyLocal && dto.HoraInicio <= horaActual))
+                return ServiceResult<Turno>.Fail("No podés reprogramar el turno a una fecha u horario pasado.", nameof(dto.HoraInicio));
+
+            var valid = await ValidarEntradaReservaOEdicionAsync(
+                cantidadPersonas: 1,
+                esAtencionEspontanea: false,
+                esEdicion: true,
+                dto.Fecha,
+                dto.HoraInicio,
+                horaFinManual: null,
+                confirmarDuracionMenor: false,
+                dto.Asignaciones,
+                actor: null,
+                permitirHoraPasadaEdicion: false);
+
+            if (valid.Error != null)
+                return ServiceResult<Turno>.Fail(valid.Error.Message, valid.Error.FieldErrors.Keys.FirstOrDefault());
+
+            var asignaciones = valid.AsignacionesNormalizadas;
+            var idsPeluquerosNuevos = asignaciones.Select(a => a.IdPeluquero).Distinct().ToList();
+            var idsServiciosNuevos = asignaciones.Select(a => a.IdServicio).Distinct().ToList();
+            var reqEquipamiento = await CalcularRequerimientosEquipamientoTurnoAsync(asignaciones);
+
+            var lockKeys = new List<long>
+            {
+                BuildTurnoLockKey(dto.IdTurno),
+                ClienteService.CalcularClaveLockCliente(idCliente)
+            };
+            lockKeys.AddRange(idsPeluquerosNuevos.Select(idP => BuildPeluqueroDiaLockKey(idP, dto.Fecha)));
+            lockKeys.AddRange(reqEquipamiento.Keys.Select(idEq => BuildEquipamientoDiaLockKey(idEq, dto.Fecha)));
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await AdquirirLocksAdvisoryAsync(lockKeys);
+
+                var turno = await _context.Turnos
+                    .Include(t => t.Detalles)
+                    .Include(t => t.ClientePromociones)
+                    .Include(t => t.Ventas)
+                    .FirstOrDefaultAsync(t => t.Id_Turno == dto.IdTurno);
+
+                if (turno == null)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("El turno indicado no existe.");
+                }
+
+                if (turno.IdCliente != idCliente)
+                {
+                    await tx.RollbackAsync();
+                    await _auditoriaService.RegistrarAsync(
+                        idUsuarioCliente,
+                        "AccesoDenegado",
+                        "Turno",
+                        ResultadosAuditoria.Error,
+                        $"Intento no autorizado de modificar turno #{turno.Id_Turno} por cliente #{idCliente} (usuario #{idUsuarioCliente}).");
+                    return ServiceResult<Turno>.Fail("No tenés permiso para modificar este turno.");
+                }
+
+                if (!string.Equals(turno.Estado, EstadosTurno.Reservado, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail($"Solo podés modificar turnos en estado Reservado (estado actual: {turno.Estado}).");
+                }
+
+                if (turno.Fecha.ToDateTime(turno.Hora_Inicio) <= ahoraLocal)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("No podés modificar un turno cuya hora de inicio ya pasó o está en curso.");
+                }
+
+                if (turno.Ventas?.Any(v => v.Estado != EstadosVentaTurno.Anulada) == true)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("No se puede modificar un turno que ya posee una venta registrada.");
+                }
+
+                var peluquerosActuales = (turno.Detalles ?? Enumerable.Empty<TurnoDetalles>())
+                    .Select(d => d.Id_Peluquero)
+                    .Distinct()
+                    .ToList();
+
+                var locksExtras = peluquerosActuales
+                    .Select(idP => BuildPeluqueroDiaLockKey(idP, turno.Fecha))
+                    .Where(k => !lockKeys.Contains(k))
+                    .ToList();
+                if (locksExtras.Count > 0)
+                    await AdquirirLocksAdvisoryAsync(locksExtras);
+
+                foreach (var asig in asignaciones)
+                {
+                    var habilitado = await _context.PeluqueroServicios
+                        .AsNoTracking()
+                        .AnyAsync(ps => ps.PeluqueroId == asig.IdPeluquero && ps.ServicioId == asig.IdServicio);
+
+                    if (!habilitado)
+                    {
+                        await tx.RollbackAsync();
+                        var srvNombre = valid.Servicios.First(s => s.Id_servicio == asig.IdServicio).Nombre;
+                        return ServiceResult<Turno>.Fail($"El profesional seleccionado no realiza el servicio '{srvNombre}'.");
+                    }
+
+                    var disp = await _agendaService.VerificarDisponibilidadEfectivaAsync(
+                        asig.IdPeluquero,
+                        dto.Fecha,
+                        dto.HoraInicio,
+                        valid.HoraFinEfectiva,
+                        idTurnoExcluir: turno.Id_Turno);
+
+                    if (!disp.EstaDisponible)
+                    {
+                        await tx.RollbackAsync();
+                        return ServiceResult<Turno>.Fail(SanitizarMotivoPeluqueroCliente(disp.MotivoNoDisponible));
+                    }
+                }
+
+                var (eqOk, _, _) = await ValidarDisponibilidadEquipamientoAsync(
+                    dto.Fecha,
+                    dto.HoraInicio,
+                    valid.HoraFinEfectiva,
+                    asignaciones,
+                    idTurnoExcluir: turno.Id_Turno);
+
+                if (!eqOk)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("El equipamiento necesario no está disponible en el horario seleccionado.");
+                }
+
+                var (_, confInsumos, _) = await ObtenerInsumosRequeridosParaServiciosAsync(idsServiciosNuevos, dto.Fecha);
+                if (confInsumos.Count > 0)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("Uno o más servicios seleccionados no cuentan con insumos disponibles para esa fecha.");
+                }
+
+                var solapamiento = await BuscarSolapamientoActivoClienteAsync(
+                    idCliente,
+                    dto.Fecha,
+                    dto.HoraInicio,
+                    valid.HoraFinEfectiva,
+                    idTurnoExcluir: turno.Id_Turno);
+
+                if (solapamiento != null)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail(
+                        $"Ya tenés otro turno activo reservado ({solapamiento.Hora_Inicio:HH:mm} - {solapamiento.Hora_Fin:HH:mm}) que se superpone con ese horario.");
+                }
+
+                var promosReservadasPrevias = (turno.ClientePromociones ?? Enumerable.Empty<ClientePromocion>())
+                    .Where(cp => cp.Estado == EstadosClientePromocion.Reservada)
+                    .ToList();
+
+                ResultadoEvaluacionPromocionVm? nuevaEval = null;
+                if (dto.IdPromocionSeleccionada.HasValue && dto.IdPromocionSeleccionada.Value > 0)
+                {
+                    foreach (var cpPrev in promosReservadasPrevias.Where(cp => cp.IdPromocion == dto.IdPromocionSeleccionada.Value && cp.IdCliente == idCliente))
+                    {
+                        cpPrev.IdTurno = null;
+                        cpPrev.Estado = EstadosClientePromocion.Disponible;
+                        await _context.SaveChangesAsync();
+                    }
+
+                    var esPromoPersonalizadaEdit = await _context.ClientePromociones
+                        .AsNoTracking()
+                        .AnyAsync(cp => cp.IdPromocion == dto.IdPromocionSeleccionada.Value);
+
+                    nuevaEval = await _promocionService.EvaluarPromocionAsync(
+                        dto.IdPromocionSeleccionada.Value,
+                        dto.Fecha,
+                        idsServiciosNuevos,
+                        idCliente,
+                        requiereAsignacionCliente: esPromoPersonalizadaEdit);
+
+                    if (nuevaEval == null || !nuevaEval.EsAplicable)
+                    {
+                        await tx.RollbackAsync();
+                        _context.ChangeTracker.Clear();
+                        return ServiceResult<Turno>.Fail(
+                            nuevaEval?.MotivosRechazo.FirstOrDefault() ?? "La promoción seleccionada ya no es aplicable tras los cambios realizados.",
+                            nameof(dto.IdPromocionSeleccionada));
+                    }
+                }
+
+                foreach (var cpPrev in promosReservadasPrevias)
+                {
+                    if (nuevaEval == null || cpPrev.IdPromocion != nuevaEval.IdPromocion || cpPrev.IdCliente != idCliente)
+                    {
+                        cpPrev.IdTurno = null;
+                        cpPrev.Estado = EstadosClientePromocion.Disponible;
+                    }
+                }
+
+                if (nuevaEval != null && nuevaEval.EsAplicable)
+                {
+                    var cpNueva = await BuscarClientePromocionDisponibleAsync(nuevaEval.IdPromocion, idCliente);
+                    if (cpNueva != null)
+                    {
+                        cpNueva.IdTurno = turno.Id_Turno;
+                        cpNueva.Estado = EstadosClientePromocion.Reservada;
+                    }
+                }
+
+                var observacion = TrimOrNull(dto.Observacion);
+                turno.Fecha = dto.Fecha;
+                turno.Hora_Inicio = dto.HoraInicio;
+                turno.Hora_Fin = valid.HoraFinEfectiva;
+                turno.Observacion = observacion;
+
+                var detallesActuales = (turno.Detalles ?? Enumerable.Empty<TurnoDetalles>()).ToList();
+                _context.TurnoDetalles.RemoveRange(detallesActuales);
+                await _context.SaveChangesAsync();
+
+                foreach (var asig in asignaciones)
+                {
+                    _context.TurnoDetalles.Add(new TurnoDetalles
+                    {
+                        Id_Turno = turno.Id_Turno,
+                        Id_Servicio = asig.IdServicio,
+                        Id_Peluquero = asig.IdPeluquero
+                    });
+                }
+
+                var subtotal = Math.Round(valid.Servicios.Sum(s => s.Precio), 2, MidpointRounding.AwayFromZero);
+                var descuento = nuevaEval?.ImporteDescuento ?? 0m;
+                var totalEstimado = nuevaEval?.ImporteFinal ?? subtotal;
+
+                _auditoriaService.AgregarSinGuardar(
+                    idUsuarioCliente,
+                    "ModificacionTurnoCliente",
+                    "Turno",
+                    ResultadosAuditoria.Exito,
+                    ConstruirAuditoriaTurnoClienteJson(
+                        turno.Id_Turno,
+                        idCliente,
+                        turno.Fecha,
+                        turno.Hora_Inicio,
+                        turno.Hora_Fin,
+                        asignaciones.Count,
+                        subtotal,
+                        descuento,
+                        totalEstimado,
+                        nuevaEval,
+                        observacion));
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ServiceResult<Turno>.Ok(turno, $"Tu turno #{turno.Id_Turno} fue modificado correctamente.");
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                return ServiceResult<Turno>.Fail("No se pudo modificar el turno. Tu reserva original se mantuvo sin cambios.");
+            }
+        }
+
+        public async Task<ServiceResult<Turno>> CancelarTurnoClienteAsync(
+            int idTurno,
+            int idUsuarioCliente,
+            int idCliente,
+            string? motivo = null)
+        {
+            if (idTurno <= 0 || idUsuarioCliente <= 0 || idCliente <= 0)
+                return ServiceResult<Turno>.Fail("Identificador de turno inválido.");
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await AdquirirLocksAdvisoryAsync([
+                    BuildTurnoLockKey(idTurno),
+                    ClienteService.CalcularClaveLockCliente(idCliente)
+                ]);
+
+                var turno = await _context.Turnos
+                    .Include(t => t.ClientePromociones)
+                    .Include(t => t.Ventas)
+                    .FirstOrDefaultAsync(t => t.Id_Turno == idTurno);
+
+                if (turno == null)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("El turno indicado no existe.");
+                }
+
+                if (turno.IdCliente != idCliente)
+                {
+                    await tx.RollbackAsync();
+                    await _auditoriaService.RegistrarAsync(
+                        idUsuarioCliente,
+                        "AccesoDenegado",
+                        "Turno",
+                        ResultadosAuditoria.Error,
+                        $"Intento no autorizado de cancelar turno #{turno.Id_Turno} por cliente #{idCliente} (usuario #{idUsuarioCliente}).");
+                    return ServiceResult<Turno>.Fail("No tenés permiso para cancelar este turno.");
+                }
+
+                if (turno.Estado == EstadosTurno.Cancelado)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("El turno ya se encuentra cancelado.");
+                }
+
+                if (!string.Equals(turno.Estado, EstadosTurno.Reservado, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail($"Solo podés cancelar turnos en estado Reservado (estado actual: {turno.Estado}).");
+                }
+
+                var ahoraLocal = AhoraSalonLocal();
+                if (turno.Fecha.ToDateTime(turno.Hora_Inicio) <= ahoraLocal)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("No podés cancelar un turno cuya hora de inicio ya pasó o está en curso.");
+                }
+
+                if (turno.Ventas?.Any(v => v.Estado != EstadosVentaTurno.Anulada) == true)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult<Turno>.Fail("No se puede cancelar un turno que ya posee una venta registrada.");
+                }
+
+                turno.Estado = EstadosTurno.Cancelado;
+                var motivoLimpio = TrimOrNull(motivo);
+                if (!string.IsNullOrWhiteSpace(motivoLimpio))
+                {
+                    turno.Observacion = string.IsNullOrWhiteSpace(turno.Observacion)
+                        ? $"[Cancelación cliente] {motivoLimpio}"
+                        : $"{turno.Observacion} | [Cancelación cliente] {motivoLimpio}";
+                }
+
+                foreach (var cp in (turno.ClientePromociones ?? Enumerable.Empty<ClientePromocion>())
+                    .Where(c => c.Estado == EstadosClientePromocion.Reservada))
+                {
+                    cp.IdTurno = null;
+                    cp.Estado = EstadosClientePromocion.Disponible;
+                }
+
+                _auditoriaService.AgregarSinGuardar(
+                    idUsuarioCliente,
+                    "CancelacionTurnoCliente",
+                    "Turno",
+                    ResultadosAuditoria.Exito,
+                    $"Cancelación voluntaria de turno #{turno.Id_Turno} por cliente #{idCliente} ({turno.Fecha:yyyy-MM-dd} {turno.Hora_Inicio:HH:mm}-{turno.Hora_Fin:HH:mm}).{(motivoLimpio != null ? $" Motivo: {motivoLimpio}" : string.Empty)}");
+
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+
+                return ServiceResult<Turno>.Ok(turno, $"Tu turno #{turno.Id_Turno} fue cancelado correctamente.");
+            }
+            catch (Exception)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                return ServiceResult<Turno>.Fail("No se pudo cancelar el turno en este momento.");
+            }
         }
     }
 }
